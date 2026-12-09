@@ -342,12 +342,13 @@ img {
 	background: transparent;
 }
 
-/* --- Stat Block Wide — full width + 2-column content --- */
+/* --- Stat Block Wide — full width + 2-column content ---
+   Spans all columns but does NOT force a page break: "wide" and "starts a
+   new page" are separate ideas.  Use {.page-break} on an <hr> if you want
+   a wide stat block to open a page. */
 .callout-stat-block-wide,
 .callout[data-callout="stat-block-wide"] {
 	column-span: all;
-	break-before: page;
-	page-break-before: always;
 }
 
 .callout-stat-block-wide .callout-content,
