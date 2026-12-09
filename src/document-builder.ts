@@ -147,6 +147,35 @@ const PAGE_SIZE_CSS: Record<Exclude<PageSize, PageSize.Custom>, string> = {
 	[PageSize.A5]:     "A5",
 };
 
+/**
+ * Content baseline shared by the preview and PDF pipelines.
+ *
+ * These rules live in `@layer base`, which sits between `obsidian` and
+ * `theme` in the cascade order. The placement is deliberate:
+ *   - AFTER `obsidian`, so they neutralise Obsidian's own table and callout
+ *     chrome instead of losing to it;
+ *   - BEFORE `theme`, so a theme can override any of them with an ordinary
+ *     selector. REQUIREMENTS §4.8 promises exactly that, and before this
+ *     existed a bare `td` rule here beat `.callout-stat-block td` in a theme,
+ *     because cascade layers outrank specificity.
+ *
+ * Plugin mechanism that must NOT be theme-overridable — page geometry,
+ * `.page-break`, preview chrome — stays in `@layer layout` instead.
+ */
+export const BASE_LAYER_CSS = `
+/* Tables — reset browser and Obsidian default borders, keep theme styling */
+table { border-collapse: collapse; }
+th, td { border: none; }
+td { border-bottom: 1px solid var(--background-modifier-border, #ddd); }
+
+/* Callouts — hide icon and fold, colour the title */
+.callout-icon { display: none; }
+.callout-title { color: rgb(var(--callout-color, 0, 0, 0)); }
+.callout-fold { display: none; }
+.callout-content > p:first-child { margin-top: 0; }
+.callout-content > p:last-child { margin-bottom: 0; }
+`;
+
 export interface PdfHtmlOptions {
 	layout: PageLayout;
 	obsidianCss: string;
@@ -192,8 +221,10 @@ export function buildPdfHtml(options: PdfHtmlOptions): string {
 <head>
 <meta charset="utf-8">
 <style>
-/* Declare layer order — later layers always win regardless of specificity */
-@layer obsidian, theme, layout;
+/* Declare layer order — later layers always win regardless of specificity.
+   The base layer sits after obsidian (so it can reset Obsidian's chrome)
+   but before theme (so themes can override it). */
+@layer obsidian, base, theme, layout;
 
 /* ══════════════════════════════════════════════════════════════════════════
    LAYER 1 — Obsidian's base CSS
@@ -203,14 +234,28 @@ ${obsidianCss}
 }
 
 /* ══════════════════════════════════════════════════════════════════════════
-   LAYER 2 — Typeset theme CSS
+   LAYER 2 — Content baseline (theme-overridable)
+   ══════════════════════════════════════════════════════════════════════════ */
+@layer base {
+${BASE_LAYER_CSS}
+
+/* ── Page break hints (REQUIREMENTS §4.8) ──────────────────────────────── */
+/* Prevent Chromium from splitting callouts, tables, and code blocks */
+.callout, table, pre, blockquote { break-inside: avoid; }
+/* Keep headings attached to the content that follows them */
+h1, h2, h3, h4, h5, h6 { break-after: avoid; }
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   LAYER 3 — Typeset theme CSS
    ══════════════════════════════════════════════════════════════════════════ */
 @layer theme {
 ${themeCss}
 }
 
 /* ══════════════════════════════════════════════════════════════════════════
-   LAYER 3 — PDF page geometry and resets
+   LAYER 4 — PDF page geometry and plugin mechanism (MUST BE LAST)
+   Nothing a theme is allowed to override belongs in here.
    ══════════════════════════════════════════════════════════════════════════ */
 @layer layout {
 @page {
@@ -223,26 +268,8 @@ html, body {
   background: white;
 }
 
-/* ── Content baseline — match preview output ───────────────────────────── */
-
-/* Tables — reset browser default borders, keep theme's own styling */
-table { border-collapse: collapse; }
-th, td { border: none; }
-td { border-bottom: 1px solid var(--background-modifier-border, #ddd); }
-
-/* Callouts — hide icon and fold, color the title */
-.callout-icon { display: none; }
-.callout-title { color: rgb(var(--callout-color, 0, 0, 0)); }
-.callout-fold { display: none; }
-.callout-content > p:first-child { margin-top: 0; }
-.callout-content > p:last-child { margin-bottom: 0; }
-
-/* ── Page break hints ──────────────────────────────────────────────────── */
-/* Prevent Chromium from splitting callouts, tables, and code blocks */
-.callout, table, pre, blockquote { break-inside: avoid; }
-/* Keep headings attached to the content that follows them */
-h1, h2, h3, h4, h5, h6 { break-after: avoid; }
-/* Explicit page break via {.page-break} annotation */
+/* Explicit page break via {.page-break} annotation — plugin mechanism, so
+   this stays in the layout layer where a theme cannot switch it off. */
 .page-break { break-after: page; }
 
 .copy-code-button { display: none; }

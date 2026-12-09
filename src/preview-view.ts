@@ -6,7 +6,7 @@ import { VIEW_TYPE_CSS_EDITOR } from "./css-editor-view";
 import { ThemePickerModal } from "./theme-picker-modal";
 import { applyCalloutClasses, parseBlockClasses } from "./block-class-parser";
 import { PageLayout, PageOrientation, PageSize } from "./types";
-import { captureObsidianCss, mergeLayout, resolveThemes, toPx } from "./document-builder";
+import { BASE_LAYER_CSS, captureObsidianCss, mergeLayout, resolveThemes, toPx } from "./document-builder";
 import type TypesetPlugin from "./main";
 
 export const VIEW_TYPE_PREVIEW = "typeset-preview";
@@ -821,8 +821,10 @@ function buildDocument(
 <head>
 <meta charset="utf-8">
 <style>
-/* Declare layer order — later layers always win regardless of specificity */
-@layer obsidian, theme, layout;
+/* Declare layer order — later layers always win regardless of specificity.
+   The base layer sits after obsidian (so it can reset Obsidian's chrome)
+   but before theme (so themes can override it). */
+@layer obsidian, base, theme, layout;
 
 /* ══════════════════════════════════════════════════════════════════════════
    LAYER 1 — Obsidian's base CSS
@@ -834,18 +836,28 @@ ${obsidianCss}
 }
 
 /* ══════════════════════════════════════════════════════════════════════════
-   LAYER 2 — Typeset theme CSS
+   LAYER 2 — Content baseline (theme-overridable)
+   Shared verbatim with the PDF pipeline via BASE_LAYER_CSS so the two
+   renderers cannot drift apart.
+   ══════════════════════════════════════════════════════════════════════════ */
+@layer base {
+${BASE_LAYER_CSS}
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   LAYER 3 — Typeset theme CSS
    Print-specific overrides (fonts, sizes, colors).  Comes after Obsidian's
-   CSS so any conflicts resolve in favour of the theme.
+   CSS and the baseline so any conflicts resolve in favour of the theme.
    ══════════════════════════════════════════════════════════════════════════ */
 @layer theme {
 ${themeCss}
 }
 
 /* ══════════════════════════════════════════════════════════════════════════
-   LAYER 3 — Preview layout (MUST BE LAST)
+   LAYER 4 — Preview layout (MUST BE LAST)
    Page-box chrome, grey surround, and content clipping.  @layer ordering
    guarantees these override Obsidian and theme rules without !important.
+   Nothing a theme is allowed to override belongs in here.
    ══════════════════════════════════════════════════════════════════════════ */
 @layer layout {
 
@@ -905,20 +917,6 @@ html, body {
 	pointer-events: none;
 	z-index: 10;
 }
-
-/* ── Content element baseline — match PDF output ──────────────────────── */
-
-/* Tables — reset browser default borders, keep theme's own styling */
-table { border-collapse: collapse; }
-th, td { border: none; }
-td { border-bottom: 1px solid var(--background-modifier-border, #ddd); }
-
-/* Callouts — hide icon and fold, color the title */
-.callout-icon { display: none; }
-.callout-title { color: rgb(var(--callout-color, 0, 0, 0)); }
-.callout-fold { display: none; }
-.callout-content > p:first-child { margin-top: 0; }
-.callout-content > p:last-child { margin-bottom: 0; }
 
 /* ── Page content / measure div ─────────────────────────────────────────── */
 .typeset-page-content {
