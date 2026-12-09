@@ -130,3 +130,65 @@ The following content is intended to demonstrate the two-column D&D layout (impl
 **Mirewalker** — An undead spirit that haunts the bogs at the forest's edge. It appears as a pale humanoid figure just below the water's surface and attempts to lure the living to their drowning deaths.
 
 **Ashwolf** — A wolf infused with necrotic energy. Its grey-white coat seems to absorb light, and its howl causes nearby animals to flee in terror. A pack of Ashwolves is one of the most feared encounters in the Darkwood.
+
+---
+
+## Wide Stat Block — `[!stat-block-wide]`
+
+Tests Issue #47. This block must span **both columns** of the D&D theme's
+two-column body, and must **not** force a page break.
+
+> [!stat-block-wide]
+> ## Owlbear
+> *Large monstrosity, unaligned*
+>
+> ---
+>
+> **Armor Class** 13 (natural armor)
+> **Hit Points** 59 (7d10 + 21)
+> **Speed** 40 ft.
+>
+> ---
+>
+> | STR | DEX | CON | INT | WIS | CHA |
+> |:---:|:---:|:---:|:---:|:---:|:---:|
+> | 20 (+5) | 12 (+1) | 17 (+3) | 3 (−4) | 12 (+1) | 7 (−2) |
+>
+> ---
+>
+> **Skills** Perception +3
+> **Senses** Darkvision 60 ft., passive Perception 13
+> **Languages** —
+> **Challenge** 3 (700 XP)
+>
+> ---
+>
+> ***Keen Sight and Smell.*** The owlbear has advantage on Wisdom (Perception) checks that rely on sight or smell.
+>
+> ### Actions
+>
+> ***Multiattack.*** The owlbear makes two attacks: one with its beak and one with its claws.
+>
+> ***Beak.*** *Melee Weapon Attack:* +7 to hit, reach 5 ft., one target. *Hit:* 10 (1d10 + 5) piercing damage.
+>
+> ***Claws.*** *Melee Weapon Attack:* +7 to hit, reach 5 ft., one target. *Hit:* 14 (2d8 + 5) slashing damage.
+
+This paragraph sits immediately after the wide stat block. If the page-break fix
+landed, it stays on the **same page** — the wide block should not have pushed
+anything onto a new one.
+
+---
+
+## Explicit Page Break — `{.page-break}`
+
+The divider below carries a `{.page-break}` annotation. Everything after it
+should begin on a **fresh page** in the exported PDF.
+
+---
+{.page-break}
+
+## After the Page Break
+
+This heading must land at the top of a new page in the PDF. The preview
+approximates breaks in JavaScript, so if the preview and the PDF disagree here,
+trust the PDF — that is the real print engine.
