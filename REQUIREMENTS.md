@@ -1,6 +1,6 @@
 # Obsidian Typeset — Product Requirements Document
-**Version:** 1.0
-**Date:** 2026-03-24
+**Version:** 1.1
+**Date:** 2026-12-09 — reconciled against GitHub issues and the real `src/` tree
 **Status:** Active — Living Document
 **Owner:** Brandon Hunt
 
@@ -275,40 +275,52 @@ The document builder assembles CSS into three deterministic layers using CSS `@l
 obsidian-typeset/
 ├── src/
 │   ├── main.ts                  ← Plugin entry point
-│   ├── settings.ts              ← Plugin settings model + defaults
-│   ├── settings-tab.ts          ← Settings UI (includes CSS editor)
+│   ├── settings.ts              ← Settings model, defaults, and Settings Tab UI
 │   ├── document-builder.ts      ← Shared document assembly (HTML + CSS layers)
 │   ├── pdf-exporter.ts          ← PDF generation (BrowserWindow + printToPDF)
 │   ├── preview-view.ts          ← Split-pane print preview (ItemView + iframe)
+│   ├── css-editor-view.ts       ← CSS editor (ItemView hosting CodeMirror 6)
+│   ├── css-search-query.ts      ← Boolean query parser for the CSS editor search bar
+│   ├── css-manager.ts           ← Discover/read/write theme stylesheets
 │   ├── block-class-parser.ts    ← {.classname} parser
-│   ├── css-manager.ts           ← Read/write/list CSS files in vault
-│   └── types.ts                 ← Shared TypeScript types
-├── styles.css                   ← Plugin UI styles (not print styles)
-├── themes/
+│   ├── theme-picker-modal.ts    ← Theme picker launched from the preview header
+│   ├── new-stylesheet-modal.ts  ← "New Stylesheet" prompt
+│   ├── typeset-suggest.ts       ← Frontmatter `typeset-theme` autocomplete
+│   ├── types.ts                 ← Shared TypeScript types
+│   └── __tests__/               ← Vitest unit tests
+│       ├── block-class-parser.test.ts
+│       └── css-manager.test.ts
+├── built-in/                    ← Built-in themes (read-only by default, auto-discovered)
 │   ├── default.css
 │   └── dnd-homebrew.css
+├── themes/                      ← User stylesheets (created/edited in the CSS editor)
+├── styles.css                   ← Plugin UI styles (not print styles)
+├── main.js                      ← Build output (gitignored; symlinked into the test vault)
 ├── test-vault/                  ← Manual test vault (Obsidian-openable)
-│   ├── .obsidian/plugins/obsidian-typeset/ ← Symlinked build output
-│   └── test-notes/
-│       ├── simple-test.md
-│       └── dnd-test.md
+│   ├── .obsidian/plugins/obsidian-typeset/ ← Symlink → repo root
+│   └── notes/
+│       ├── basic-markdown.md
+│       ├── dnd-stat-block.md
+│       ├── academic-paper.md
+│       └── edge-cases.md
 ├── manifest.json
 ├── package.json
 ├── esbuild.config.mjs
+├── eslint.config.mjs
 ├── tsconfig.json
-├── .eslintrc
+├── vitest.config.ts
 ├── .prettierrc
 ├── .github/
 │   └── workflows/
 │       └── ci.yml
 ├── scripts/
-│   ├── dev.mjs                  ← One-command dev startup (watch + open vault)
-│   ├── release.mjs              ← Version bump + production build + git tag
 │   └── check-vault.mjs          ← Verify test vault symlink is healthy
 ├── REQUIREMENTS.md              ← This file
 ├── CLAUDE.md                    ← Claude Code session notes
-└── README.md
+└── LICENSE
 ```
+
+> **Not present yet:** `README.md` (tracked in issue #87), `scripts/dev.mjs` and `scripts/release.mjs` (specified in §3.6.4 and §3.6.5, not yet built).
 
 ---
 
@@ -383,26 +395,30 @@ Developer sees the updated plugin live in Obsidian
 
 All common tasks must be runnable with a single `npm run <command>`. No multi-step manual processes.
 
-| Script | What it does |
-|---|---|
-| `npm run dev` | Runs `scripts/dev.mjs`: verifies symlink, starts esbuild watch, opens test vault in Obsidian |
-| `npm run build` | Production build: minified, no source maps, type-checked |
-| `npm run typecheck` | Run `tsc --noEmit` — type validation without emitting files |
-| `npm run lint` | Run ESLint across `src/` |
-| `npm run lint:fix` | Run ESLint with `--fix` to auto-correct fixable issues |
-| `npm run format` | Run Prettier across `src/` |
-| `npm run open-vault` | Open the test vault in Obsidian (cross-platform: `open` / `xdg-open` / `start`) |
-| `npm run check-vault` | Run `scripts/check-vault.mjs` — verify/repair symlink, validate test vault structure |
-| `npm run release` | Run `scripts/release.mjs` — bump version, build, tag, prep changelog (see below) |
-| `npm run release:patch` | Release with patch version bump (0.1.0 → 0.1.1) |
-| `npm run release:minor` | Release with minor version bump (0.1.0 → 0.2.0) |
-| `npm run release:major` | Release with major version bump (0.1.0 → 1.0.0) |
+| Script | What it does | Built? |
+|---|---|---|
+| `npm run dev` | Runs `scripts/check-vault.mjs`, then esbuild in watch mode | ✅ (does not open the vault — see below) |
+| `npm run build` | Production build: typecheck, then minified build | ✅ |
+| `npm run typecheck` | Run `tsc --noEmit` — type validation without emitting files | ✅ |
+| `npm run lint` | Run ESLint across `src/` | ✅ |
+| `npm run lint:fix` | Run ESLint with `--fix` to auto-correct fixable issues | ✅ |
+| `npm run format` | Run Prettier across the source tree | ✅ |
+| `npm run format:check` | Run Prettier in check mode (no writes) | ✅ |
+| `npm run test` | Run the Vitest unit suite once | ✅ |
+| `npm run open-vault` | Open the test vault in Obsidian (cross-platform: `open` / `xdg-open` / `start`) | ⬜ Not built |
+| `npm run check-vault` | Run `scripts/check-vault.mjs` on its own (today it only runs via `npm run dev`) | ⬜ Not built |
+| `npm run release` | Run `scripts/release.mjs` — bump version, build, tag, prep changelog (see below) | ⬜ Not built |
+| `npm run release:patch` | Release with patch version bump (0.1.0 → 0.1.1) | ⬜ Not built |
+| `npm run release:minor` | Release with minor version bump (0.1.0 → 0.2.0) | ⬜ Not built |
+| `npm run release:major` | Release with major version bump (0.1.0 → 1.0.0) | ⬜ Not built |
+
+> ⬜ rows are **specified but unimplemented**. The release scripts are needed before tagging v0.1.0 — there is no GitHub issue covering them yet.
 
 ---
 
-#### 3.6.4 The `scripts/dev.mjs` Startup Script
+#### 3.6.4 The `scripts/dev.mjs` Startup Script ⬜ Not built yet
 
-`npm run dev` runs a custom Node.js script that orchestrates the full dev environment in one command:
+**Target behaviour.** Today `npm run dev` runs `check-vault` + esbuild watch only; opening the vault is still manual. The intended one-command flow:
 
 ```
 1. Run scripts/check-vault.mjs
@@ -431,9 +447,9 @@ All common tasks must be runnable with a single `npm run <command>`. No multi-st
 
 ---
 
-#### 3.6.5 The `scripts/release.mjs` Release Script
+#### 3.6.5 The `scripts/release.mjs` Release Script ⬜ Not built yet
 
-Releasing a new version should be a single command with no manual steps.
+**Target behaviour.** Releasing a new version should be a single command with no manual steps. This script does not exist yet and is a prerequisite for tagging v0.1.0.
 
 ```
 1. Confirm version bump type (patch / minor / major) from CLI arg or prompt
@@ -535,10 +551,10 @@ The MVP is a single, focused release that proves the core value proposition: **b
 **User Story:** As a user, I can select which CSS stylesheet is applied when I export, choosing from built-in themes or my own custom stylesheets.
 
 **Acceptance Criteria:**
-- Plugin ships with two built-in themes: `Default` and `D&D Homebrew`.
-- User can select the active theme from the plugin settings panel.
-- Built-in themes are read-only (cannot be edited, but can be duplicated).
-- Custom stylesheets stored in `<vault>/.typeset/user/` are automatically discovered and appear in the theme selector.
+- Plugin ships with two built-in themes: `Default` and `D&D Homebrew`. Built-ins are auto-discovered at runtime from `<plugin>/built-in/` — there is no hardcoded list, so dropping a `.css` file into that folder adds a theme.
+- User can select the active theme from the plugin settings panel, from the theme chip in the print preview header, or per-note via `typeset-theme` frontmatter (with autocomplete).
+- Built-in themes are read-only by default and can be duplicated. The **Edit built-in themes** setting (`editBuiltInThemes`) unlocks them for direct editing.
+- Custom stylesheets stored in `<plugin>/themes/` are automatically discovered and appear in the theme selector. (NOT `<vault>/.typeset/` — see Architecture Decisions in `CLAUDE.md`.)
 - Active theme name is persisted in plugin settings across restarts.
 
 ---
@@ -625,6 +641,7 @@ h1 and font-size         → h1 selector lines + font-size property lines inside
 - The preview includes a visual representation of page boundaries (dashed border or shadow showing page edges).
 - A "Export PDF" button is visible in the preview pane header for quick access.
 - The preview pane can be closed/toggled without affecting the note.
+- The preview pane provides zoom controls: Fit Width, Fit Page, and manual zoom (25%–200%).
 - **Note-aware:** The preview always shows the theme for the currently active note (per-note `typeset-theme` frontmatter, falling back to the global active theme).
 
 ---
@@ -638,9 +655,10 @@ h1 and font-size         → h1 selector lines + font-size property lines inside
 
 **Acceptance Criteria:**
 - Settings available in the plugin settings panel:
-  - Page size: A4, Letter, Legal, A3 (dropdown)
+  - Page size: A4, Letter, Legal, A5, Custom (dropdown — `Custom` reveals width/height fields)
   - Page orientation: Portrait, Landscape (toggle)
-  - Margins: Top, Bottom, Left, Right (number fields, unit selector: in/mm/cm)
+  - Margins: Top, Bottom, Left, Right (number fields, unit selector: mm/in/px)
+  - Output folder: where exported PDFs are written (blank = alongside the source note)
 - Settings are reflected in a generated `@page` rule that is injected alongside the user's CSS.
 - User's CSS `@page` rules always take precedence over settings-panel values.
 - Settings persist across Obsidian restarts.
@@ -906,132 +924,204 @@ Export a note directly to a Google Docs document, enabling real-time collaborati
 
 ## 6. Development Roadmap
 
-### Milestone 0: Project Scaffold (Week 1)
+> **Issue numbers and titles below mirror GitHub** (last reconciled **2026-12-09**). GitHub is the source of truth for issue detail — these tables exist to show milestone shape and status, not to duplicate issue bodies. When they disagree, GitHub wins and this section gets corrected.
+>
+> **Status at a glance:** M0–M4 complete · **M5 active** (1 of 7 closed) · M6 queued (0 of 17) · v0.2 and beyond not yet scoped into issues.
+>
+> **Note on numbering:** GitHub milestone *numbers* (used in API URLs) do not match the `M<n>` labels. `M0`–`M5` are GitHub milestones 1–6, `Roadmap & Future Features` is 7, and `M6: Audit Fixes & Release Readiness` is 8.
+
+### Milestone 0: Project Scaffold — ✅ Complete
 
 **Goal:** An empty-but-correct Obsidian plugin project exists on GitHub, with all tooling configured and the test vault ready.
 
-> **This is the first milestone Claude Code should execute.** After reading this document, Claude Code's first job is to complete Milestone 0 entirely.
+| Issue # | Title |
+|---|---|
+| #1 | Initialize repo file structure from scratch |
+| #2 | Configure TypeScript (tsconfig.json) |
+| #3 | Configure esbuild (esbuild.config.mjs) with watch mode |
+| #4 | Configure ESLint + Prettier |
+| #5 | Create package.json with all npm scripts |
+| #6 | Create Obsidian plugin manifest (manifest.json) |
+| #7 | Create minimal main.ts that loads and unloads cleanly |
+| #8 | Create test-vault/ with symlink to built plugin |
+| #9 | Create 4 test notes in test vault |
+| #10 | Write npm run dev script (check-vault + esbuild watch) |
+| #11 | Write npm run build (production, minified) |
+| #12 | Set up GitHub Actions CI (typecheck + lint on PR) |
+| #13 | Add CLAUDE.md with session protocol |
+| #14 | Verify full dev loop: save file → plugin reloads in Obsidian |
 
-| Issue # | Title | Description |
-|---|---|---|
-| #1 | Initialize plugin from official Obsidian sample template | Clone `obsidian-sample-plugin`, rename, configure `manifest.json` with plugin ID `obsidian-typeset`, name, and description |
-| #2 | Configure TypeScript, ESLint, and Prettier | Set up `tsconfig.json`, `.eslintrc`, `.prettierrc` with sensible defaults. Add `npm run typecheck`, `npm run lint`, `npm run lint:fix`, `npm run format` scripts |
-| #3 | Configure esbuild for dev and production | `esbuild.config.mjs`: dev mode injects `DEV=true`, enables inline source maps, watches for changes, prints timestamped rebuild notifications. Prod mode minifies, strips source maps, runs typecheck first |
-| #4 | Create test vault and symlink | Create `test-vault/` directory with sample notes. Create `dist/` and symlink `test-vault/.obsidian/plugins/obsidian-typeset` → `dist/`. Commit a `.hotreload` file inside the plugin folder |
-| #5 | Pre-install Obsidian Hot Reload in test vault | Add Hot Reload plugin files to `test-vault/.obsidian/plugins/hot-reload/`. This enables automatic plugin reload on `main.js` changes with zero manual steps |
-| #6 | Write `scripts/check-vault.mjs` | Node.js script that verifies the symlink is healthy, recreates it if broken, and validates test vault structure. Cross-platform (Windows/Mac/Linux) |
-| #7 | Write `scripts/dev.mjs` — one-command dev startup | Runs check-vault, starts esbuild watch, opens test vault in Obsidian using OS-appropriate command. Prints clear dev mode summary to terminal |
-| #8 | Write `scripts/release.mjs` — one-command release | Runs typecheck + lint + build, bumps version in `manifest.json` / `package.json` / `versions.json`, updates `CHANGELOG.md`, commits, creates git tag. Stops before push for manual review |
-| #9 | Wire all npm scripts in `package.json` | `dev`, `build`, `typecheck`, `lint`, `lint:fix`, `format`, `open-vault`, `check-vault`, `release`, `release:patch`, `release:minor`, `release:major` — all documented |
-| #10 | Create GitHub Actions CI workflow | On every PR to `main` or `dev`: run `npm run typecheck`, `npm run lint`, `npm run build`. Fail PR if any step fails. Report build size |
-| #11 | Create CLAUDE.md with initial session log | Stub with current state, dev loop instructions (how to start, how Hot Reload works, how to open DevTools), and Obsidian API gotchas |
-| #12 | Create GitHub Projects board | Set up board with milestone columns. Create all issues #1–#52 as GitHub Issues, assigned to correct milestone |
-| #13 | Write README with dev setup guide | Plugin name, pitch, install for users, and dev setup section: `git clone → npm install → npm run dev` = running in 3 commands |
-| #14 | End-to-end dev loop smoke test | Verify the full loop: edit a `.ts` file → save → see rebuild in terminal in < 1s → see plugin reload in Obsidian automatically via Hot Reload → no manual steps required |
-
-**Milestone 0 complete when:** `npm run dev` starts the full loop in one command, a TypeScript edit reloads the plugin in Obsidian in under 3 seconds with zero manual steps, and all issues are on the GitHub Projects board.
+> **Carried debt:** CI is currently failing (#79) and the release tooling specified in §3.6.5 was never built.
 
 ---
 
-### Milestone 1: Core PDF Export (Weeks 2–3)
+### Milestone 1: Core PDF Export — ✅ Complete
 
 **Goal:** The plugin can export a basic Obsidian note to a PDF file using the Electron print engine with default settings.
 
-| Issue # | Title | Description |
-|---|---|---|
-| #15 | Add `main.ts` plugin skeleton | `Plugin` class with `onload`/`onunload`, register ribbon icon, register command palette command |
-| #16 | Implement settings model | `TypesetSettings` interface, default values, `loadSettings`/`saveSettings` methods |
-| #17 | Implement basic PDF exporter | `pdf-exporter.ts`: get active note → render to HTML → call `printToPDF` → save file |
-| #18 | Wire export command to exporter | Connect "Export to PDF" command and ribbon button to `pdf-exporter` |
-| #19 | Implement page settings injection | Generate `@page { size: ...; margin: ...; }` CSS from settings and inject into export HTML |
-| #20 | Add settings tab with page layout controls | Settings pane: page size, orientation, margin fields. Wire to `TypesetSettings` |
-| #21 | Add success/error notifications | User-friendly toast notifications for export success (with file path) and errors |
-| #22 | Implement default page-flow CSS baseline | Add `orphans`, `widows`, heading `break-after: avoid`, table/image `break-inside: avoid` rules to the default CSS injected into every export. This ensures basic page flow is correct from the first export |
-| #23 | Manual test: export simple note | Test using `test-vault/test-notes/simple-test.md`. Verify PDF is created, headings/paragraphs/tables render correctly, and no blocks are awkwardly split across pages |
+| Issue # | Title |
+|---|---|
+| #15 | Create types.ts with core TypeScript interfaces |
+| #16 | Create settings.ts with plugin settings and Settings Tab UI |
+| #17 | Implement page size, orientation, and margin controls in settings |
+| #18 | Create pdf-exporter.ts shell with platform detection |
+| #19 | Implement Markdown to HTML render using MarkdownRenderer API |
+| #20 | Implement Electron printToPDF with page layout options |
+| #21 | Add Export to PDF command and ribbon button |
+| #22 | Add success and error notices with console logging |
+| #23 | Test: export basic markdown note and verify PDF output |
+
+> **Carried debt:** #80, #81, #85, #91 in M6 all land on this pipeline.
 
 ---
 
-### Milestone 2: Block Class Parser & CSS Injection (Weeks 3–4)
+### Milestone 2: Block Class Parser & CSS Injection — ✅ Complete
 
 **Goal:** `{.classname}` syntax works end-to-end: parsed from note, class applied to DOM element, user CSS is injected, classes take effect in PDF output.
 
-| Issue # | Title | Description |
-|---|---|---|
-| #24 | Implement `block-class-parser.ts` | Parse `{.classname}` tokens from rendered HTML. Strip token from output. Apply classes to preceding DOM element |
-| #25 | Support multiple classes in one token | e.g., `{.class-one .class-two}` — both classes applied |
-| #26 | Callout type to CSS class mapping | Ensure `[!stat-block]` callouts get class `callout-stat-block` in rendered output |
-| #27 | Implement `css-manager.ts` | Discover CSS files in `<vault>/.typeset/`. Read/write stylesheet content. Create `.typeset/` folder structure on first run |
-| #28 | Ship `default.css` built-in theme | Basic print-friendly CSS: sensible font, line-height, heading sizes, table borders, page-flow defaults |
-| #29 | CSS injection into export pipeline | Inject selected stylesheet (+ generated `@page` rules) into HTML before `printToPDF` call |
-| #30 | Settings: active theme selector | Dropdown in settings showing available themes. Persisted in settings |
-| #31 | Manual test: block classes + CSS | Test `{.my-class}` in `dnd-test.md`, verify class appears on element in PDF |
+| Issue # | Title |
+|---|---|
+| #24 | Create block-class-parser.ts — parse {.classname} syntax |
+| #25 | Write unit tests for block class parser (Vitest) |
+| #26 | Implement callout-type to CSS class auto-mapping |
+| #27 | Create css-manager.ts — discover and load stylesheets |
+| #28 | Create default.css built-in theme |
+| #29 | Implement CSS injection into PDF export pipeline |
+| #30 | Allow CSS theme to carry page layout overrides |
+| #31 | Test: apply block classes to D&D note and verify PDF output |
+| #67 | Per-note theme selection via YAML frontmatter with autocomplete |
+
+> **Carried debt:** #88 (class annotations are parsed inside fenced code blocks).
 
 ---
 
-### Milestone 3: In-Plugin CSS Editor (Weeks 4–5)
+### Milestone 3: In-Plugin CSS Editor — ✅ Complete
 
 **Goal:** User can create, select, and edit CSS stylesheets from inside Obsidian with syntax highlighting.
 
-| Issue # | Title | Description |
-|---|---|---|
-| #32 | Add CSS Editor section to settings tab | Tab or section in the settings pane dedicated to CSS editing |
-| #33 | Integrate CodeMirror 6 CSS editor | Embed CodeMirror editor with CSS language support (using Obsidian's bundled CM6 instance) |
-| #34 | Load active stylesheet into editor | Editor displays the currently selected stylesheet content on open |
-| #35 | Auto-save on edit (debounced 500ms) | Changes to the editor are written to the `.css` file automatically |
-| #36 | "New Stylesheet" button | Creates a new `.css` file in `<vault>/.typeset/user/`, adds it to the theme selector, and opens it in the editor |
-| #37 | "Duplicate Theme" for built-in themes | Clicking edit on a built-in theme shows a "Duplicate to edit" prompt. Creates a copy in `user/` |
-| #38 | Manual test: CSS editor round-trip | Create stylesheet, write CSS, switch active theme, export PDF — verify custom CSS applied |
+| Issue # | Title |
+|---|---|
+| #32 | Set up CodeMirror 6 using Obsidian's bundled CM6 instance |
+| #33 | Create css-editor-view.ts — Obsidian View hosting CM6 editor |
+| #34 | Implement auto-save on edit (debounced) |
+| #35 | Implement New Stylesheet command |
+| #36 | Implement theme selector dropdown (lists discovered stylesheets) |
+| #37 | Test: create, edit, save, and apply a custom stylesheet |
+| #38 | Add CSS syntax highlighting via CM6 lang-css extension |
+| #71 | CSS Editor: search & highlight bar (selector + property, boolean logic) |
+
+> **Carried debt:** #92 (no undo/redo history), #82 (baseline rules outrank theme rules).
 
 ---
 
-### Milestone 4: Split-Pane Print Preview (Weeks 5–6)
+### Milestone 4: Split-Pane Print Preview — ✅ Complete
 
-**Goal:** A live print preview pane shows a real-time WYSIWYG preview of the PDF output.
+**Goal:** A live print preview pane shows a real-time WYSIWYG preview of the PDF output, sharing one rendering pipeline with export.
 
-| Issue # | Title | Description |
-|---|---|---|
-| #39 | Implement `preview-view.ts` as Obsidian `ItemView` | Register a new view type `typeset-preview`, openable as a leaf in any pane position |
-| #40 | "Toggle Print Preview" command | Opens preview pane if closed, closes if open |
-| #41 | Render note to HTML in preview | Same pipeline as export: `MarkdownRenderer` → block class parser → CSS injection |
-| #42 | Live update on note edit | Subscribe to `editor-change` event, debounce 800ms, re-render preview |
-| #43 | Page boundary visualization with accurate flow | Add CSS to preview showing page break positions. Preview must simulate correct page flow: images, tables, and `break-inside: avoid` blocks position identically to the final PDF |
-| #44 | "Export PDF" button in preview header | Quick-access export button visible in the preview pane's action bar |
-| #45 | Manual test: preview accuracy | Verify preview matches actual PDF output for `dnd-test.md`, including image wrapping and page-break positions |
-| #68 | Theme picker in preview + CSS editor UI overhaul | Theme name chip in preview header opens picker; palette icon opens CSS editor; CSS editor file picker only changes editing target |
-| #74 | Phase A: Extract shared document builder | Create `document-builder.ts` with shared rendering logic; refactor preview and PDF to use it |
-| #75 | Phase B: Isolated PDF rendering in BrowserWindow | Move PDF export to hidden BrowserWindow; build bare pipeline first (no themes), validate parity, then add themes |
-| #76 | Phase C: CSS @layer for cascade control | Wrap CSS output in `@layer obsidian, theme, layout` blocks; eliminate `!important` declarations |
-| #77 | Polish: Preview/PDF visual fine-tuning | Address remaining minor visual differences after unified pipeline is in place |
+| Issue # | Title |
+|---|---|
+| #39 | Create preview-view.ts — Obsidian View for print preview |
+| #40 | Render active note as paginated HTML in preview pane |
+| #41 | Implement lock preview to note toggle |
+| #42 | Add page boundary visualization in preview |
+| #43 | Implement live preview update when note or theme changes |
+| #44 | Add Export PDF button inside preview pane |
+| #45 | Test: open preview, edit note, verify live update and export |
+| #68 | Add theme picker UI to the preview pane toolbar |
+| #72 | Polish: align preview element spacing with PDF output |
+| #73 | Ensure preview pane matches PDF output with default theme |
+| #74 | Phase A: Extract shared document builder |
+| #75 | Phase B: Isolated PDF rendering in BrowserWindow |
+| #76 | Phase C: CSS @layer for cascade control |
+| #77 | Polish: Preview/PDF visual fine-tuning |
 
----
-
-### Milestone 5: D&D Homebrew Theme & MVP Polish (Weeks 6–7)
-
-**Goal:** The MVP success criterion is achieved. A D&D document can be authored in Obsidian and exported as a beautiful PDF.
-
-| Issue # | Title | Description |
-|---|---|---|
-| #46 | Author `dnd-homebrew.css` built-in theme | Full D&D theme CSS: `.stat-block`, `.two-column`, `.read-aloud`, `.spell-block`, `.note-box`, `.chapter-header`, `.full-width`, all `.img-*` image layout classes, `@page` rules, page-flow defaults (`orphans`, `widows`, `break-inside` rules), custom font references |
-| #47 | Create `dnd-test.md` comprehensive test note | A realistic D&D encounter document in `test-vault/` using all D&D CSS classes, callout types, and image layout classes (half-right art, full-width banner, stat block, read-aloud, two-column body text) |
-| #48 | Manual test: full D&D export + page flow | Export `dnd-test.md` with the D&D theme. Verify: visual quality, correct image wrapping, no split stat blocks, correct text flow across multiple pages, preview matches PDF. File issues for any problems |
-| #49 | Plugin settings polish | Review all settings UI for clarity, labelling, and usability |
-| #50 | Error handling hardening | Audit all export and parser code paths for unhandled errors. Add graceful fallbacks |
-| #51 | Write `README.md` with full usage guide | Installation, first export walkthrough, block class syntax reference, CSS editor guide, image layout class reference |
-| #52 | Tag `v0.1.0` release | Run `npm run release:minor`, push tags, create GitHub Release with changelog |
+> #74–#77 are the unified rendering pipeline described in §3.2 and in the Architecture Decisions section of `CLAUDE.md`.
+>
+> **Carried debt:** #86, #89, #90, #93 in M6 are all preview-accuracy bugs.
 
 ---
 
-### Milestone 6: v0.2 — Book Export & Cover Pages (Future)
+### Milestone 5: D&D Homebrew Theme & MVP Polish — 🔨 **ACTIVE**
 
-Multi-note export, ToC generation, cover page support. (Detailed issues to be created when Milestone 5 is complete.)
+**Goal:** The MVP success criterion (§1.4) is achieved. A D&D document can be authored in Obsidian and exported as a beautiful PDF.
 
-### Milestone 7: v0.3 — Additional Export Formats (Future)
+| Issue # | Title | Status |
+|---|---|---|
+| #46 | Create dnd-homebrew.css with two-column layout | ✅ Done |
+| #47 | Style stat block callout type | 🔨 **In Progress** — code landed in `3f570f7`, awaiting Brandon's test |
+| #48 | Style read-aloud boxed text callout type | Open (P1) |
+| #49 | Style spell description table | Open (P1) |
+| #50 | Add decorative page border and drop cap support | Open (P2) |
+| #51 | End-to-end test: export full D&D document with D&D theme | Open (**P0** — this is the MVP gate) |
+| #52 | MVP polish pass: review error messages, edge cases, and UX | Open (P1) |
 
-Word (.docx), HTML, and Google Docs export. (Detailed issues to be created when Milestone 6 is complete.)
+**Milestone 5 complete when:** `#51` passes — a full D&D document exports to a PDF Brandon would hand to players.
 
-### Milestone 8: v1.0 — GUI Inspector & Plugin Compatibility (Future)
+> **Scope note:** README authoring and the v0.1.0 release tag were originally listed in this milestone. They now live in M6 (#87) and in the unbuilt release tooling (§3.6.5).
 
-The bidirectional CSS inspector, Fantasy Statblocks support, extended plugin compatibility layer. (Detailed issues to be created when Milestone 7 is complete.)
+---
+
+### Milestone 6: Audit Fixes & Release Readiness — 🔜 Queued
+
+**Goal:** Close the findings from the code audit so the plugin is safe to publish: no data loss on export, themes that actually ship with the installed plugin, green CI, and a preview that reflects what the user typed.
+
+| Issue # | Title | Area |
+|---|---|---|
+| #79 | fix(scaffold): pin obsidian dependency and get CI passing | scaffold |
+| #80 | fix(pdf-engine): only export markdown notes and never overwrite other files | pdf-engine |
+| #81 | fix(pdf-engine): save PDF next to the note when no output folder is set | pdf-engine |
+| #82 | fix(css-editor): move baseline rules into a base layer so themes can override them | css-editor |
+| #83 | fix(scaffold): bundle built-in themes into main.js so installed users have themes | scaffold |
+| #84 | fix(pdf-engine): decide what the obsidian CSS layer contains and refresh it on css-change | pdf-engine |
+| #85 | fix(pdf-engine): use CSS page size for printToPDF so custom sizes work | pdf-engine |
+| #86 | fix(preview): render from the editor buffer so live preview is not stale | preview |
+| #87 | fix(scaffold): rename plugin id, raise minAppVersion, add versions.json and README | scaffold |
+| #88 | fix(parser): ignore class annotations inside code blocks | parser |
+| #89 | fix(preview): correct first-page break position and remove blank pages | preview |
+| #90 | fix(preview): guard against overlapping renders and re-render on frontmatter change | preview |
+| #91 | fix(pdf-engine): report export failures instead of showing success | pdf-engine |
+| #92 | feat(css-editor): add undo and redo history and a standard keymap | css-editor |
+| #93 | fix(preview): detect columns from computed style and re-fit zoom on resize | preview |
+| #94 | refactor(ui): replace inline styles and raw headings with CSS classes and setHeading | ui |
+| #95 | fix(settings): convert margin values when the unit changes and handle incomplete custom size | settings |
+
+**Release blockers within M6:** #79 (CI red), #80 (can overwrite non-PDF files), #83 (installed users get no themes), #87 (plugin id / `minAppVersion` / `versions.json` / README), #91 (failures reported as success).
+
+**Milestone 6 complete when:** CI is green, a clean install of the plugin from a release artifact can export a themed PDF without touching the repo, and no export path can destroy a user's file.
+
+---
+
+### Milestone 7: v0.2 — Book Export & Cover Pages (Future)
+
+Multi-note export (§5.1), ToC generation (§5.7), cover page support (§5.8). Detailed issues to be created when Milestone 6 closes.
+
+### Milestone 8: v0.3 — Additional Export Formats (Future)
+
+Word `.docx` (§5.2), HTML (§5.3), and Google Docs (§5.11) export. Detailed issues to be created when Milestone 7 closes.
+
+### Milestone 9: v1.0 — GUI Inspector & Plugin Compatibility (Future)
+
+The bidirectional CSS inspector (§5.4), Fantasy Statblocks support, extended plugin compatibility layer (§5.5). Detailed issues to be created when Milestone 8 closes.
+
+---
+
+### Ongoing: Roadmap & Future Features (not milestone-blocking)
+
+The GitHub milestone `Roadmap & Future Features` is a parking lot for captured ideas. Nothing here blocks a milestone; items get promoted into a real milestone when they're scheduled.
+
+| Issue # | Title |
+|---|---|
+| #53 | Add PDF versioning for repeated exports of the same note |
+| #54 | Compatibility: inline list item attributes (`{ .class}` after list item text) |
+| #56 | Compatibility: fenced div syntax (`::: classname ... :::`) for block wrapping |
+| #58 | Compatibility: Custom Classes backtick syntax (`` `.classname` `` before block) |
+| #62 | Compatibility: inline cell-level attributes for tables |
+| #63 | Compatibility: ul/ol list container attributes (line after last list item) |
+| #64 | Compatibility: ID attribute injection (`{ id=value }` syntax) |
+| #65 | Compatibility: data-* attribute injection (`{ data-key=value }` syntax) |
+| #66 | Compatibility: inline heading attributes (`## Heading { .class}` syntax) |
+| #69 | Three-pane sync: note editor ↔ print preview ↔ CSS editor (§5.3b) |
+| #70 | File watching: reload CSS editor when stylesheet is edited externally |
 
 ---
 
@@ -1071,17 +1161,20 @@ The bidirectional CSS inspector, Fantasy Statblocks support, extended plugin com
 
 ### 7.4 Milestones
 
-Create the following GitHub Milestones (map to roadmap milestones):
+GitHub Milestones, as they actually exist on the repo:
 
-- `M0: Project Scaffold`
-- `M1: Core PDF Export`
-- `M2: Block Class Parser & CSS Injection`
-- `M3: CSS Editor`
-- `M4: Print Preview`
-- `M5: D&D Theme & MVP Polish`
-- `M6: Book Export (v0.2)`
-- `M7: Additional Formats (v0.3)`
-- `M8: GUI Inspector (v1.0)`
+| GitHub milestone | Roadmap section | State |
+|---|---|---|
+| `M0: Project Scaffold` | Milestone 0 | ✅ Complete |
+| `M1: Core PDF Export` | Milestone 1 | ✅ Complete |
+| `M2: Block Class Parser & CSS Injection` | Milestone 2 | ✅ Complete |
+| `M3: In-Plugin CSS Editor` | Milestone 3 | ✅ Complete |
+| `M4: Split-Pane Print Preview` | Milestone 4 | ✅ Complete |
+| `M5: D&D Homebrew Theme & MVP Polish` | Milestone 5 | 🔨 **Active** |
+| `M6: Audit Fixes & Release Readiness` | Milestone 6 | 🔜 Queued |
+| `Roadmap & Future Features` | §6 "Ongoing" | Parking lot — never blocking |
+
+Milestones for v0.2 (Milestone 7), v0.3 (Milestone 8), and v1.0 (Milestone 9) are **not created on GitHub yet**. Create each one when the preceding milestone closes, and keep the `M<n>:` prefix so the label and the roadmap section stay aligned.
 
 ---
 
@@ -1110,7 +1203,7 @@ A feature or issue is **Done** only when ALL of the following are true:
 | **Collection note** | (Future) A note that embeds other notes via `![[embed]]` syntax, used for multi-note export |
 | **Export pipeline** | The sequence of steps: render → parse → inject CSS → print to PDF → save |
 | **Print preview** | The split-pane Obsidian view showing a WYSIWYG preview of the PDF output |
-| **`.typeset/` folder** | The vault subfolder where Typeset stores user CSS stylesheets and config |
+| **Theme folder** | `<plugin>/themes/` — where Typeset stores user CSS stylesheets. Built-in themes live in `<plugin>/built-in/`. An earlier `<vault>/.typeset/` location was abandoned; see Architecture Decisions in `CLAUDE.md` |
 | **`@page` rule** | CSS at-rule that controls page size, margins, and headers/footers in print output |
 | **Homebrewery** | theHomebrewery.naturalcrit.com — a web tool for creating D&D documents; primary visual reference for the D&D theme |
 | **WYSIWYG** | What You See Is What You Get — the preview accurately reflects the PDF output |

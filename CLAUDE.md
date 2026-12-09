@@ -190,6 +190,8 @@ test(scope): short description
 > M1 was committed directly to `main` (branch strategy not yet in place).
 > M2 onwards must follow this flow.
 
+> ⚠️ **Current reality (2026-12-09): this flow is not being followed.** There is no `dev` branch, locally or on the remote. Recent work has gone onto `claude/*` branches merged straight into `main` (e.g. PR #78). Either recreate `dev` for M5, or decide the branch strategy above is retired and rewrite it. Do not leave it as aspirational text — the next session will believe it.
+
 ---
 
 ## Error Handling Standard
@@ -219,9 +221,13 @@ A vault-level `.typeset/` directory was attempted in Issue #35 but caused the fr
 
 **Do not change the theme storage location without also verifying that `TypesetThemeSuggest` and `ThemePickerModal` still discover themes correctly.**
 
-### Unified Rendering Pipeline (Phases A/B/C) — Approved 2026-04-01
+### Unified Rendering Pipeline (Phases A/B/C) — Approved 2026-04-01, ✅ **SHIPPED**
 
-The preview and PDF pipelines were built independently and diverged structurally. After extensive debugging (#72, #73) and a 4-agent architecture review (`docs/architecture-review/`), Brandon approved a 3-phase plan to unify them:
+> **Status:** complete. #74, #75, #76 and #77 are all closed and merged (`d149491`, `723a710`, `b96ccf5`, `5ba5396`). Verified in the current tree: zero `!important` declarations remain in `src/` and `built-in/`, and the `appContainer` display mutation and `body` → `#typeset-print-root` regex rewrite are both gone.
+>
+> This section is kept as the decision record for *why* the pipeline looks the way it does. Don't re-litigate it; do keep it true if the pipeline changes.
+
+The preview and PDF pipelines were built independently and diverged structurally. After extensive debugging (#72, #73) and a 4-agent architecture review, Brandon approved a 3-phase plan to unify them:
 
 **Phase A (#74): Extract shared document builder** — Create `src/document-builder.ts` with `mergeLayout()`, `renderMarkdownToHtml()`, `resolveThemeCss()`, and `buildDocumentHtml()`. Refactor both `preview-view.ts` and `pdf-exporter.ts` to consume the shared module. Low risk, high value.
 
@@ -231,15 +237,17 @@ The preview and PDF pipelines were built independently and diverged structurally
 
 **#77: Polish** — Final visual fine-tuning after the pipeline is unified.
 
-**Order: A → B (B1 bare, then B2 themed) → C → Polish**
+**Order executed: A → B (B1 bare, then B2 themed) → C → Polish**
 
-The full architecture review is in `docs/architecture-review/synthesis-and-recommendation.md`. The detailed implementation plan (with test checklists) is in the GitHub issues above.
+The detailed implementation plan (with test checklists) is in GitHub issues #74–#77.
 
-### Known uncommitted changes from #72/#73 work
+> The architecture review this plan came from (`docs/architecture-review/`) was never committed to the repo — that path does not exist. The decisions it produced are summarised above; the review itself is gone.
 
-There are uncommitted changes on `dev` branch to `built-in/default.css`, `src/preview-view.ts`, and `src/pdf-exporter.ts` from the CSS parity debugging session. These include:
-- Added `markdown-rendered` class to preview iframe body and PDF `#typeset-print-root` div
-- Added Layer 3 CSS baseline rules (table border reset, callout icon/fold hiding)
-- Removed font-family overrides from `default.css` headings (they now inherit from body)
+### CSS parity changes from #72/#73 — ✅ committed
 
-These changes should be committed before starting Phase A, or incorporated into the Phase A refactor.
+The debugging-session changes to `built-in/default.css`, `src/preview-view.ts` and `src/pdf-exporter.ts` were folded into the Phase A refactor and are in `main`:
+- `markdown-rendered` class on the preview iframe body and the PDF print root
+- Layer 3 CSS baseline rules (table border reset, callout icon/fold hiding)
+- Heading `font-family` overrides removed from `default.css` (they inherit from body)
+
+Nothing is left uncommitted from that session.
