@@ -5,28 +5,11 @@ import { Component, ItemView, MarkdownRenderer, MarkdownView, Notice, TFile, Wor
 import { VIEW_TYPE_CSS_EDITOR } from "./css-editor-view";
 import { ThemePickerModal } from "./theme-picker-modal";
 import { applyCalloutClasses, parseBlockClasses } from "./block-class-parser";
-import { PageLayout, PageOrientation, PageSize } from "./types";
-import { captureObsidianCss, mergeLayout, resolveThemes, toPx } from "./document-builder";
+import { buildPagedDocument, captureObsidianCss, mergeLayout, resolveThemes } from "./document-builder";
 import type TypesetPlugin from "./main";
+import pagedJsScript from "pagedjs-source";
 
 export const VIEW_TYPE_PREVIEW = "typeset-preview";
-
-// ---------------------------------------------------------------------------
-// Page dimensions in CSS pixels at 96dpi (portrait orientation)
-// ---------------------------------------------------------------------------
-const PAGE_WIDTH_PX: Record<Exclude<PageSize, PageSize.Custom>, number> = {
-	[PageSize.A4]:     794,  // 210mm
-	[PageSize.Letter]: 816,  // 8.5in
-	[PageSize.Legal]:  816,  // 8.5in
-	[PageSize.A5]:     559,  // 148mm
-};
-
-const PAGE_HEIGHT_PX: Record<Exclude<PageSize, PageSize.Custom>, number> = {
-	[PageSize.A4]:     1123, // 297mm
-	[PageSize.Letter]: 1056, // 11in
-	[PageSize.Legal]:  1344, // 14in
-	[PageSize.A5]:     794,  // 210mm
-};
 
 export class TypesetPreviewView extends ItemView {
 	private plugin: TypesetPlugin;
@@ -165,6 +148,10 @@ export class TypesetPreviewView extends ItemView {
 	/**
 	 * Renders the given file through the full pipeline and updates the iframe.
 	 * Called by onOpen() and by the live-update event listeners.
+	 *
+	 * Paged.js handles all pagination inside the iframe — it reads @page CSS
+	 * rules, chunks the continuous content flow into page-sized divs, and
+	 * respects break-inside/break-after hints for callouts, tables, etc.
 	 */
 	async render(file: TFile): Promise<void> {
 		if (!this.iframeEl) return;
@@ -196,42 +183,7 @@ export class TypesetPreviewView extends ItemView {
 			assignedTheme?.layoutOverrides,
 		);
 
-		// ── Step 3: Compute page dimensions in CSS pixels ─────────────────────
-		const landscape = effectiveLayout.orientation === PageOrientation.Landscape;
-		let pageWidthPx: number;
-		let pageHeightPx: number;
-
-		if (
-			effectiveLayout.size === PageSize.Custom &&
-			effectiveLayout.customWidth &&
-			effectiveLayout.customHeight
-		) {
-			const u = effectiveLayout.margins.unit;
-			const w = toPx(effectiveLayout.customWidth, u);
-			const h = toPx(effectiveLayout.customHeight, u);
-			pageWidthPx  = landscape ? h : w;
-			pageHeightPx = landscape ? w : h;
-		} else {
-			const size = effectiveLayout.size as Exclude<PageSize, PageSize.Custom>;
-			pageWidthPx  = landscape ? PAGE_HEIGHT_PX[size] : PAGE_WIDTH_PX[size];
-			pageHeightPx = landscape ? PAGE_WIDTH_PX[size]  : PAGE_HEIGHT_PX[size];
-		}
-
-		// ── Step 4: Margin pixel values + content area dimensions ────────────
-		// These are the same values Electron uses for the PDF content area.
-		// Using the full pageHeightPx as the break target was over-filling every
-		// page by 2×margin, causing breaks to land too late and cut through content.
-		const { margins } = effectiveLayout;
-		const u = margins.unit;
-		const topMarginPx    = toPx(margins.top,    u);
-		const bottomMarginPx = toPx(margins.bottom, u);
-		const leftMarginPx   = toPx(margins.left,   u);
-		const rightMarginPx  = toPx(margins.right,  u);
-		const contentAreaWidthPx  = pageWidthPx  - leftMarginPx - rightMarginPx;
-		const contentAreaHeightPx = pageHeightPx - topMarginPx  - bottomMarginPx;
-		const marginCss = `${topMarginPx}px ${rightMarginPx}px ${bottomMarginPx}px ${leftMarginPx}px`;
-
-		// ── Step 5: Build CSS string (cached) ────────────────────────────────
+		// ── Step 3: Build CSS string (cached) ────────────────────────────────
 		const cssKey = `${defaultTheme.filename}|${assignedTheme?.filename ?? ""}`;
 		if (cssKey !== this.cachedCssKey) {
 			const baseCss = await this.plugin.cssManager.loadThemeCss(defaultTheme);
@@ -244,14 +196,13 @@ export class TypesetPreviewView extends ItemView {
 		}
 		const themeCss = this.cachedCss;
 
-		// ── Step 5: Render markdown → HTML using the same pipeline as PdfExporter ─
+		// ── Step 4: Render markdown → HTML ───────────────────────────────────
 		// MarkdownRenderer requires the container to be in the live document tree
-		// for async renderers (callouts, embeds, etc.) to fully paint. We render
-		// off-screen, wait one frame + 50ms, then extract innerHTML.
+		// for async renderers (callouts, embeds, etc.) to fully paint.
 		const tempContainer = document.body.createDiv({ cls: "typeset-temp-render" });
 		tempContainer.style.cssText =
 			"position:absolute;left:-9999px;top:0;" +
-			`width:${pageWidthPx}px;visibility:hidden;pointer-events:none;`;
+			"width:800px;visibility:hidden;pointer-events:none;";
 
 		const component = new Component();
 		component.load();
@@ -260,173 +211,54 @@ export class TypesetPreviewView extends ItemView {
 		await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
 		await new Promise<void>(resolve => setTimeout(resolve, 50));
 
-		// Use the same string-based transforms as PdfExporter — single source of truth.
-		// applyCalloutClasses adds callout-<type> classes; parseBlockClasses handles {.class} annotations.
 		const renderedHtml = parseBlockClasses(applyCalloutClasses(tempContainer.innerHTML));
 		component.unload();
 		tempContainer.remove();
 
-		// ── Step 6: Build full self-contained document and set srcdoc ─────────
-		// CSS is inlined inside the iframe — no scoping needed, no cascade
-		// conflicts with Obsidian's own styles.
+		// ── Step 5: Build document with Paged.js and set srcdoc ──────────────
 		const iframe = this.iframeEl;
 
 		// Save scroll position before re-rendering so we can restore it.
-		const prevScroll = iframe.contentDocument
-			?.getElementById("typeset-scroll")?.scrollTop ?? 0;
+		const prevScroll = iframe.contentDocument?.documentElement?.scrollTop
+			?? iframe.contentDocument?.body?.scrollTop ?? 0;
 
 		iframe.onload = () => {
 			const doc = iframe.contentDocument;
 			if (!doc) return;
 
-			const measure      = doc.getElementById("typeset-measure");
-			const pagesContainer = doc.getElementById("typeset-pages");
-			const scrollEl     = doc.getElementById("typeset-scroll");
-			if (!measure || !pagesContainer || !scrollEl) return;
-
-			const totalHeight = measure.scrollHeight;
-			const contentHtml = measure.innerHTML;
-			const measureTop  = measure.getBoundingClientRect().top;
-
-			// ── Block element map ─────────────────────────────────────────────
-			// Collect all significant block elements with their measured positions.
-			// We check each element for two CSS hints:
-			//   avoidBreakInside — .callout, table, pre: never split mid-element
-			//   avoidBreakAfter  — h1–h6: keep heading glued to the content below it
-			type Block = { top: number; bottom: number; avoidBreakInside: boolean; avoidBreakAfter: boolean };
-			const blocks: Block[] = Array.from(
-				measure.querySelectorAll("p, h1, h2, h3, h4, h5, h6, ul, ol, blockquote, pre, table, .callout, hr, img"),
-			).map(el => {
-				const r = el.getBoundingClientRect();
-				const isHeading  = /^H[1-6]$/.test(el.tagName);
-				const isAvoidInside = el.classList.contains("callout")
-					|| el.tagName === "TABLE"
-					|| el.tagName === "PRE"
-					|| el.tagName === "BLOCKQUOTE";
-				return {
-					top:              r.top    - measureTop,
-					bottom:           r.bottom - measureTop,
-					avoidBreakInside: isAvoidInside,
-					avoidBreakAfter:  isHeading,
-				};
-			}).sort((a, b) => a.top - b.top);
-
-			// ── Smart break finder ────────────────────────────────────────────
-			// Given the previous page's break position and the raw target
-			// (prevBreak + pageHeightPx), return a clean break position that:
-			//   • doesn't split any avoidBreakInside element (callout, table, pre)
-			//   • doesn't break immediately after a heading — keeps heading + first
-			//     content together (avoidBreakAfter)
-			//
-			// Key invariant: the "revert to before-heading" logic fires ONLY when
-			// the block that follows the heading STRADDLES the boundary.  When the
-			// heading and the block both fit, bestBreak advances normally.
-			function smartBreak(prevBreak: number, target: number): number {
-				let bestBreak        = prevBreak; // best clean break found so far
-				let beforeHeadingPos = prevBreak; // bestBreak value just before a heading
-				let pendingHeading   = false;     // true while last seen block was a heading
-
-				for (const b of blocks) {
-					if (b.top <= prevBreak) continue; // before our window
-					if (b.top >= target)   break;      // past the boundary
-
-					if (b.bottom <= target) {
-						// ── Block fits entirely on this page ─────────────────────
-						if (b.avoidBreakAfter) {
-							// Heading fits — remember the break point just before it so
-							// we can retreat here if the *next* block doesn't fit.
-							if (!pendingHeading) beforeHeadingPos = bestBreak;
-							pendingHeading = true;
-							// Don't advance bestBreak yet; wait to see if next content fits.
-						} else {
-							// Non-heading block fits.  Always advance bestBreak.
-							// (If a heading preceded it and BOTH fit, heading stays on this
-							// page with its content — no revert needed.)
-							bestBreak     = b.bottom;
-							pendingHeading = false;
-						}
-					} else {
-						// ── Block straddles the boundary ─────────────────────────
-						if (pendingHeading) {
-							// Content after the heading doesn't fit — retreat to just
-							// before the heading so it travels with its content to p.N+1.
-							bestBreak = beforeHeadingPos;
-						} else {
-							// No pending heading — break just before this block.
-							bestBreak = b.top > prevBreak ? b.top : prevBreak;
-						}
-						break;
+			// Paged.js pagination is async — poll for completion via the
+			// class we set in window.PagedConfig.after callback.
+			const waitForPaged = () => {
+				if (doc.documentElement.classList.contains("pagedjs-ready")) {
+						// ── Pagination complete — apply zoom-to-fit ──────────────
+					const pagesEl = doc.querySelector(".pagedjs_pages") as HTMLElement | null;
+					const firstPage = doc.querySelector(".pagedjs_page") as HTMLElement | null;
+					if (pagesEl && firstPage) {
+						const pageWidth = firstPage.getBoundingClientRect().width;
+						const available = doc.documentElement.clientWidth - 64;
+						const scale = Math.min(1, available / pageWidth);
+						pagesEl.style.zoom = String(scale);
 					}
-				}
 
-				// Fall back to the raw boundary if no clean break was found.
-				return bestBreak > prevBreak ? bestBreak : target;
-			}
-
-			// ── Calculate page start offsets ──────────────────────────────────
-			const pageStarts: number[] = [0];
-			let prev = 0;
-			while (prev < totalHeight) {
-				const target = prev + contentAreaHeightPx;
-				if (target >= totalHeight) break;
-				const next = smartBreak(prev, target);
-				pageStarts.push(next);
-				prev = next;
-			}
-
-			// ── Build page boxes ──────────────────────────────────────────────
-			for (let i = 0; i < pageStarts.length; i++) {
-				const pageBox = doc.createElement("div");
-				pageBox.className = "typeset-page-box";
-
-				const label = doc.createElement("div");
-				label.className = "typeset-page-label";
-				label.textContent = `${i + 1}`;
-				pageBox.appendChild(label);
-
-				// Calculate the exact height of this page's content slice.
-				// Without this clip, smart breaks cause content to repeat:
-				// page N still shows up to pageHeightPx even if pageStarts[N+1]
-				// was moved back, so the overlapping region shows on both pages.
-				const nextStart      = i + 1 < pageStarts.length ? pageStarts[i + 1] : totalHeight;
-				const contentHeight  = nextStart - pageStarts[i];
-
-				const clip = doc.createElement("div");
-				// Pages 2+ need margin-top to recreate the top margin space
-				// (page 1 gets it from the content div's CSS padding-top).
-				const clipMargin = i === 0 ? 0 : topMarginPx;
-				clip.style.cssText = `height:${contentHeight}px;overflow:hidden;position:relative;margin-top:${clipMargin}px;`;
-
-				const content = doc.createElement("div");
-				content.className = "typeset-page-content markdown-rendered";
-				if (i > 0) {
-					// Remove top padding — the clip's margin-top provides the space.
-					// Compensate the top offset: without padding, content shifts up
-					// by topMarginPx, so add it back to keep alignment correct.
-					content.style.top = `${-pageStarts[i] + topMarginPx}px`;
-					content.style.setProperty("padding-top", "0px", "important");
+					// Restore scroll position after re-render.
+					if (prevScroll > 0) {
+						doc.documentElement.scrollTop = prevScroll;
+					}
 				} else {
-					content.style.top = `${-pageStarts[i]}px`;
+					requestAnimationFrame(waitForPaged);
 				}
-				content.innerHTML = contentHtml;
-
-				clip.appendChild(content);
-				pageBox.appendChild(clip);
-				pagesContainer.appendChild(pageBox);
-			}
-
-			measure.remove();
-
-			// ── Fit to width ──────────────────────────────────────────────────
-			const available = scrollEl.clientWidth - 64; // 32px padding each side
-			const scale     = Math.min(1, available / pageWidthPx);
-			pagesContainer.style.zoom = String(scale);
-
-			// Restore scroll position after re-render.
-			if (prevScroll > 0) scrollEl.scrollTop = prevScroll;
+			};
+			requestAnimationFrame(waitForPaged);
 		};
 
-		iframe.srcdoc = buildDocument(pageWidthPx, pageHeightPx, marginCss, captureObsidianCss(), themeCss, renderedHtml);
+		iframe.srcdoc = buildPagedDocument({
+			layout: effectiveLayout,
+			obsidianCss: captureObsidianCss(),
+			themeCss,
+			bodyHtml: renderedHtml,
+			pagedJsScript,
+			isPreview: true,
+		});
 	}
 
 	// ── Private helpers ───────────────────────────────────────────────────────
@@ -596,139 +428,5 @@ export class TypesetPreviewView extends ItemView {
 			`<!DOCTYPE html><html><body style="font-family:sans-serif;` +
 			`color:#666;padding:48px;background:#f5f5f5;">${message}</body></html>`;
 	}
-}
-
-// ---------------------------------------------------------------------------
-// Document builder
-// ---------------------------------------------------------------------------
-
-function buildDocument(
-	pageWidthPx: number,
-	pageHeightPx: number,
-	marginCss: string,
-	obsidianCss: string,
-	themeCss: string,
-	bodyHtml: string,
-): string {
-	return `<!DOCTYPE html>
-<html>
-<head>
-<meta charset="utf-8">
-<style>
-/* Declare layer order — later layers always win regardless of specificity */
-@layer obsidian, theme, layout;
-
-/* ══════════════════════════════════════════════════════════════════════════
-   LAYER 1 — Obsidian's base CSS
-   Copied from the main window's <style> elements so the iframe has the same
-   callout icons, code highlighting, CSS variables, etc. that the PDF sees.
-   ══════════════════════════════════════════════════════════════════════════ */
-@layer obsidian {
-${obsidianCss}
-}
-
-/* ══════════════════════════════════════════════════════════════════════════
-   LAYER 2 — Typeset theme CSS
-   Print-specific overrides (fonts, sizes, colors).  Comes after Obsidian's
-   CSS so any conflicts resolve in favour of the theme.
-   ══════════════════════════════════════════════════════════════════════════ */
-@layer theme {
-${themeCss}
-}
-
-/* ══════════════════════════════════════════════════════════════════════════
-   LAYER 3 — Preview layout (MUST BE LAST)
-   Page-box chrome, grey surround, and content clipping.  @layer ordering
-   guarantees these override Obsidian and theme rules without !important.
-   ══════════════════════════════════════════════════════════════════════════ */
-@layer layout {
-
-/* ── Structural body overrides ──────────────────────────────────────────── */
-html, body {
-	margin:   0;
-	padding:  0;
-	height:   auto;
-	overflow: auto;
-	background: #d0d0d0;
-}
-
-/* ── Grey surround ──────────────────────────────────────────────────────── */
-#typeset-scroll {
-	background: #d0d0d0;
-	padding: 32px;
-	box-sizing: border-box;
-	overflow-x: auto;
-}
-
-/* ── Page stack ─────────────────────────────────────────────────────────── */
-#typeset-pages {
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	gap: 24px;
-	padding-bottom: 32px;
-	width: fit-content;
-	margin: 0 auto;
-}
-
-/* ── Individual page box ────────────────────────────────────────────────── */
-.typeset-page-box {
-	width: ${pageWidthPx}px;
-	height: ${pageHeightPx}px;
-	background: white;
-	border: 1px solid #bbb;
-	box-shadow: 0 2px 16px rgba(0, 0, 0, 0.25);
-	overflow: hidden;
-	position: relative;
-	flex-shrink: 0;
-}
-
-/* ── Page number ────────────────────────────────────────────────────────── */
-.typeset-page-label {
-	position: absolute;
-	top: 12px;
-	right: 16px;
-	font-family: system-ui, -apple-system, sans-serif;
-	font-size: 10px;
-	font-weight: 500;
-	color: #aaa;
-	letter-spacing: 0.06em;
-	pointer-events: none;
-	z-index: 10;
-}
-
-/* ── Content element baseline — match PDF output ──────────────────────── */
-
-/* Tables — reset browser default borders, keep theme's own styling */
-table { border-collapse: collapse; }
-th, td { border: none; }
-td { border-bottom: 1px solid var(--background-modifier-border, #ddd); }
-
-/* Callouts — hide icon and fold, color the title */
-.callout-icon { display: none; }
-.callout-title { color: rgb(var(--callout-color, 0, 0, 0)); }
-.callout-fold { display: none; }
-.callout-content > p:first-child { margin-top: 0; }
-.callout-content > p:last-child { margin-bottom: 0; }
-
-/* ── Page content / measure div ─────────────────────────────────────────── */
-.typeset-page-content {
-	position: absolute;
-	left: 0;
-	width: ${pageWidthPx}px;
-	padding: ${marginCss};
-	box-sizing: border-box;
-}
-
-} /* end @layer layout */
-</style>
-</head>
-<body class="markdown-rendered">
-<div id="typeset-scroll">
-  <div id="typeset-pages"></div>
-  <div id="typeset-measure" class="typeset-page-content markdown-rendered" style="top:0;left:-9999px;visibility:hidden;">${bodyHtml}</div>
-</div>
-</body>
-</html>`;
 }
 

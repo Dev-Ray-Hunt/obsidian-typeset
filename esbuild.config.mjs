@@ -1,6 +1,30 @@
 import esbuild from "esbuild";
 import process from "process";
 import builtins from "builtin-modules";
+import { readFileSync } from "fs";
+
+// ─── Inline file plugin ─────────────────────────────────────────────────────
+// Exposes the Paged.js polyfill source as a virtual module so it can be
+// embedded as a <script> tag inside iframe srcdoc / BrowserWindow HTML.
+const inlineFilePlugin = {
+  name: "inline-file",
+  setup(build) {
+    build.onResolve({ filter: /^pagedjs-source$/ }, () => ({
+      path: "pagedjs-source",
+      namespace: "inline-file",
+    }));
+    build.onLoad({ filter: /.*/, namespace: "inline-file" }, () => {
+      const source = readFileSync(
+        "node_modules/pagedjs/dist/paged.polyfill.js",
+        "utf-8",
+      );
+      return {
+        contents: `export default ${JSON.stringify(source)};`,
+        loader: "js",
+      };
+    });
+  },
+};
 
 // ─── Build mode ──────────────────────────────────────────────────────────────
 // `npm run build` passes "production" as the first CLI argument.
@@ -82,7 +106,7 @@ const context = await esbuild.context({
   // Print each build result (files, sizes, duration) to the terminal.
   logLevel: "info",
 
-  plugins: [timestampPlugin],
+  plugins: [inlineFilePlugin, timestampPlugin],
 });
 
 // ─── Run ─────────────────────────────────────────────────────────────────────

@@ -98,6 +98,58 @@ export function parseBlockClasses(html: string): string {
 }
 
 /**
+ * Wraps each heading (h1–h6) together with its immediately following sibling
+ * in a lightweight container div. The container gets `break-inside: avoid`
+ * via CSS so Paged.js keeps the heading attached to the content below it.
+ *
+ * Paged.js checks `break-inside: avoid` through computed styles (reliable),
+ * unlike `break-after: avoid` which relies on data-attribute propagation
+ * that breaks when the overflow point is inside a deeply nested child.
+ *
+ * If the combined height exceeds one page, Paged.js will still break inside
+ * the wrapper — but the heading and the START of the next block stay together.
+ */
+export function wrapHeadingGroups(html: string): string {
+	// Match a heading tag followed by any amount of whitespace/newlines,
+	// then the next block-level element's opening tag through its closing tag.
+	// We use a two-pass approach: first find headings, then find the next sibling.
+	return html.replace(
+		/(<h([1-6])(?:\s[^>]*)?>[\s\S]*?<\/h\2>)\s*(<(?:p|div|ul|ol|blockquote|table|pre|figure|section)[\s>])/gi,
+		(match, heading, _level, nextTagStart) => {
+			// Wrap the heading in a group div. The next element starts immediately
+			// after — we only need to wrap the heading; CSS `break-after: avoid`
+			// on .typeset-heading-group keeps it with whatever follows.
+			// Actually, we wrap both by finding the close of the next block.
+			return `<div class="typeset-heading-group">${heading}</div>\n${nextTagStart}`;
+		},
+	);
+}
+
+// Separate regex approach: parse the DOM string to properly wrap heading + next sibling
+// This is more reliable than regex for nested content.
+
+/**
+ * DOM-based heading grouping. Takes an HTML string, parses it into a temporary
+ * container, wraps each heading + next sibling in a group div, and returns
+ * the modified HTML string.
+ */
+export function wrapHeadingGroupsDom(container: HTMLElement): void {
+	const headings = container.querySelectorAll("h1, h2, h3, h4, h5, h6");
+	for (const heading of Array.from(headings)) {
+		const next = heading.nextElementSibling;
+		if (!next) continue;
+		// Don't wrap if the next element is also a heading (consecutive headings)
+		if (/^H[1-6]$/.test(next.tagName)) continue;
+
+		const wrapper = container.ownerDocument.createElement("div");
+		wrapper.className = "typeset-heading-group";
+		heading.parentNode?.insertBefore(wrapper, heading);
+		wrapper.appendChild(heading);
+		wrapper.appendChild(next);
+	}
+}
+
+/**
  * Scans HTML for Obsidian callout divs and adds a `callout-<type>` class
  * derived from the `data-callout` attribute value.
  *

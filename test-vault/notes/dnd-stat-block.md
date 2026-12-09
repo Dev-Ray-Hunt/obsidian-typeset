@@ -22,7 +22,6 @@ is this a test I want to  make sure it is updating this is a test
 ---
 
 ## Stat Block
-
 > [!stat-block]
 > ## Goblin
 > *Small humanoid (goblinoid), neutral evil*
@@ -54,7 +53,13 @@ is this a test I want to  make sure it is updating this is a test
 >
 > ***Scimitar.*** *Melee Weapon Attack:* +4 to hit, reach 5 ft., one target. *Hit:* 5 (1d6 + 2) slashing damage.
 >
-> ***Shortbow.*** *Ranged Weapon Attack:* +4 to hit, range 80/320 ft., one target. *Hit:* 5 (1d6 + 2) piercing damage.
+> ***1Shortbow.*** *Ranged Weapon Attack:* +4 to hit, range 80/320 ft., one target. *Hit:* 5 (1d6 + 2) piercing damage. 
+>
+> ***2Shortbow.*** *Ranged Weapon Attack:* +4 to hit, range 80/320 ft., one target. *Hit:* 5 (1d6 + 2) piercing damage. 
+>
+> ***3Shortbow.*** *Ranged Weapon Attack:* +4 to hit, range 80/320 ft., one target. *Hit:* 5 (1d6 + 2) piercing damage. 
+> 
+ 
 
 ---
 

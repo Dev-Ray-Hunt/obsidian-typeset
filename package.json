@@ -29,5 +29,8 @@
 		"typescript": "^5.6.0",
 		"typescript-eslint": "^8.0.0",
 		"vitest": "^4.1.1"
+	},
+	"dependencies": {
+		"pagedjs": "^0.4.3"
 	}
 }

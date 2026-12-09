@@ -4,7 +4,7 @@ import { App, Notice, Platform, TFile } from "obsidian";
 import { PageOrientation, PageSize, TypesetSettings } from "./types";
 import { CssManager } from "./css-manager";
 import {
-	buildPdfHtml,
+	buildPagedDocument,
 	captureObsidianCss,
 	mergeLayout,
 	renderMarkdownToHtml,
@@ -12,6 +12,7 @@ import {
 } from "./document-builder";
 import { writeFileSync } from "fs";
 import { join } from "path";
+import pagedJsScript from "pagedjs-source";
 
 // ---------------------------------------------------------------------------
 // Page size lookup
@@ -90,28 +91,30 @@ export class PdfExporter {
 		);
 
 		// ------------------------------------------------------------------
-		// Step 3: Load theme CSS and build self-contained HTML document.
+		// Step 3: Load theme CSS and build Paged.js document.
 		//
-		// Theme CSS `body` selectors work naturally in the isolated
-		// BrowserWindow — no regex remapping needed.
+		// Both preview and PDF use the same Paged.js-powered HTML so
+		// pagination is identical across both paths.
 		// ------------------------------------------------------------------
 		let themeCss = await this.cssManager.loadThemeCss(defaultTheme);
 		if (assignedTheme) {
 			themeCss += "\n" + await this.cssManager.loadThemeCss(assignedTheme);
 		}
 
-		const html = buildPdfHtml({
+		const html = buildPagedDocument({
 			layout: effectiveLayout,
 			obsidianCss: captureObsidianCss(),
 			themeCss,
 			bodyHtml,
+			pagedJsScript,
+			isPreview: false,
 		});
 
 		// ------------------------------------------------------------------
 		// Step 4: Render PDF in an isolated BrowserWindow.
 		//
-		// This avoids mutating Obsidian's live DOM entirely — no hiding
-		// .app-container, no injecting styles, no cleanup needed.
+		// Paged.js runs inside the BrowserWindow, paginates the content,
+		// then we call printToPDF on the already-paginated document.
 		// ------------------------------------------------------------------
 		// eslint-disable-next-line @typescript-eslint/no-require-imports, @typescript-eslint/no-explicit-any
 		const electron = (require as any)("electron");
@@ -128,13 +131,27 @@ export class PdfExporter {
 		});
 
 		try {
-			// Load HTML via a data URI. encodeURIComponent handles all special
-			// characters and avoids the escaping pitfalls of document.write().
 			await win.loadURL(
 				`data:text/html;charset=utf-8,${encodeURIComponent(html)}`,
 			);
 
+			// Wait for Paged.js to finish pagination inside the BrowserWindow.
+			await win.webContents.executeJavaScript(`
+				new Promise((resolve) => {
+					const check = () => {
+						if (document.documentElement.classList.contains("pagedjs-ready")) {
+							resolve(true);
+						} else {
+							requestAnimationFrame(check);
+						}
+					};
+					check();
+				});
+			`);
+
 			// Resolve Electron page size for printToPDF options.
+			// Paged.js has already paginated and set @page { margin: 0 } for
+			// print, so we use marginsType: 0 to honour that.
 			const { margins } = effectiveLayout;
 			const u = margins.unit;
 			const landscape = effectiveLayout.orientation === PageOrientation.Landscape;
@@ -156,7 +173,7 @@ export class PdfExporter {
 			const pdfBuffer: Buffer = await win.webContents.printToPDF({
 				pageSize,
 				landscape,
-				marginsType: 0,       // honour CSS @page margins
+				marginsType: 0,       // honour CSS @page margins (Paged.js sets margin: 0 for print)
 				printBackground: true,
 			});
 			console.log(`Typeset: PDF buffer size = ${pdfBuffer.length} bytes`);
