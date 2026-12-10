@@ -93,7 +93,7 @@ export default class TypesetPlugin extends Plugin {
 				const existing =
 					this.app.workspace.getLeavesOfType(VIEW_TYPE_CSS_EDITOR);
 				if (existing.length > 0) {
-					this.app.workspace.revealLeaf(existing[0]);
+					await this.app.workspace.revealLeaf(existing[0]);
 					return;
 				}
 				await this.app.workspace
@@ -141,13 +141,13 @@ export default class TypesetPlugin extends Plugin {
 		this.addCommand({
 			id: "focus-css-editor-search",
 			name: "Focus CSS editor search",
-			callback: () => {
+			callback: async () => {
 				const leaves =
 					this.app.workspace.getLeavesOfType(VIEW_TYPE_CSS_EDITOR);
 				if (leaves.length === 0) return;
 				const view = leaves[0].view;
 				if (view instanceof CssEditorView) {
-					this.app.workspace.revealLeaf(leaves[0]);
+					await this.app.workspace.revealLeaf(leaves[0]);
 					view.focusSearch();
 				}
 			},
@@ -164,12 +164,12 @@ export default class TypesetPlugin extends Plugin {
 				const existing =
 					this.app.workspace.getLeavesOfType(VIEW_TYPE_PREVIEW);
 				if (existing.length > 0) {
-					this.app.workspace.revealLeaf(existing[0]);
+					await this.app.workspace.revealLeaf(existing[0]);
 					return;
 				}
 				const leaf = this.app.workspace.getLeaf("split", "vertical");
 				await leaf.setViewState({ type: VIEW_TYPE_PREVIEW, active: true });
-				this.app.workspace.revealLeaf(leaf);
+				await this.app.workspace.revealLeaf(leaf);
 			},
 		});
 

@@ -1,7 +1,7 @@
 // new-stylesheet-modal.ts — Prompt for a new stylesheet filename
 // Implemented in Issue #35: Implement New Stylesheet command
 
-import { App, Modal, Notice } from "obsidian";
+import { App, Modal } from "obsidian";
 
 /**
  * Validates a bare stylesheet name (without the .css extension).

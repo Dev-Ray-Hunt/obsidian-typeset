@@ -5,7 +5,7 @@ import { Component, ItemView, MarkdownRenderer, MarkdownView, Notice, TFile, Wor
 import { VIEW_TYPE_CSS_EDITOR } from "./css-editor-view";
 import { ThemePickerModal } from "./theme-picker-modal";
 import { applyCalloutClasses, parseBlockClasses } from "./block-class-parser";
-import { PageLayout, PageOrientation, PageSize } from "./types";
+import { PageOrientation, PageSize } from "./types";
 import { BASE_LAYER_CSS, captureObsidianCss, mergeLayout, resolveThemes, toPx } from "./document-builder";
 import type TypesetPlugin from "./main";
 
@@ -726,26 +726,26 @@ export class TypesetPreviewView extends ItemView {
 		const leaves = this.app.workspace.getLeavesOfType("markdown");
 		const existing = leaves.find(l => (l.view as MarkdownView).file === file);
 		if (existing) {
-			this.app.workspace.revealLeaf(existing);
+			await this.app.workspace.revealLeaf(existing);
 			return;
 		}
 		// createLeafBySplit(leaf, direction, before=true) inserts to the LEFT.
 		const leaf = (this.app.workspace as any).createLeafBySplit(this.leaf, "vertical", true);
 		await leaf.openFile(file);
-		this.app.workspace.revealLeaf(leaf);
+		await this.app.workspace.revealLeaf(leaf);
 	}
 
 	private async openCssEditor(): Promise<void> {
 		// Reveal if already open.
 		const existing = this.app.workspace.getLeavesOfType(VIEW_TYPE_CSS_EDITOR);
 		if (existing.length > 0) {
-			this.app.workspace.revealLeaf(existing[0]);
+			await this.app.workspace.revealLeaf(existing[0]);
 			return;
 		}
 		// Open in a horizontal split BELOW this preview pane.
 		const leaf = (this.app.workspace as any).createLeafBySplit(this.leaf, "horizontal", false);
 		await leaf.setViewState({ type: VIEW_TYPE_CSS_EDITOR, active: true });
-		this.app.workspace.revealLeaf(leaf);
+		await this.app.workspace.revealLeaf(leaf);
 	}
 
 	private toggleLock(): void {

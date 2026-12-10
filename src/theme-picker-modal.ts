@@ -1,7 +1,7 @@
 // theme-picker-modal.ts — Fuzzy suggest modal for per-note theme selection
 // Implemented in Issue #67: Per-note theme selection via YAML frontmatter
 
-import { App, FuzzyMatch, FuzzySuggestModal, TFile } from "obsidian";
+import { App, FuzzyMatch, FuzzySuggestModal, Notice, TFile } from "obsidian";
 import { CssManager } from "./css-manager";
 import { ThemeInfo } from "./types";
 
@@ -22,7 +22,7 @@ export class ThemePickerModal extends FuzzySuggestModal<ThemeInfo> {
 	async onOpen(): Promise<void> {
 		// Pre-load themes before the modal opens so the list is immediately ready
 		this.items = await this.cssManager.getAvailableThemes();
-		super.onOpen();
+		await super.onOpen();
 	}
 
 	// Required by FuzzySuggestModal — returns the pre-loaded list
@@ -46,9 +46,18 @@ export class ThemePickerModal extends FuzzySuggestModal<ThemeInfo> {
 	}
 
 	onChooseItem(theme: ThemeInfo): void {
-		// processFrontMatter safely creates or updates the frontmatter block
-		this.app.fileManager.processFrontMatter(this.file, (fm) => {
-			fm["typeset-theme"] = theme.filename;
-		});
+		// processFrontMatter safely creates or updates the frontmatter block.
+		// onChooseItem is sync by interface so this cannot be awaited; surface
+		// any failure rather than dropping it silently.
+		void this.app.fileManager
+			.processFrontMatter(this.file, fm => {
+				fm["typeset-theme"] = theme.filename;
+			})
+			.catch((err: unknown) => {
+				console.error("[Typeset] Failed to set theme on note:", err);
+				new Notice(
+					"Typeset: could not set the theme on this note. Check the console for details.",
+				);
+			});
 	}
 }

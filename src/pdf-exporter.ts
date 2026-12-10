@@ -113,13 +113,12 @@ export class PdfExporter {
 		// This avoids mutating Obsidian's live DOM entirely — no hiding
 		// .app-container, no injecting styles, no cleanup needed.
 		// ------------------------------------------------------------------
-		// eslint-disable-next-line @typescript-eslint/no-require-imports, @typescript-eslint/no-explicit-any
+		// eslint-disable-next-line @typescript-eslint/no-explicit-any
 		const electron = (require as any)("electron");
-		// eslint-disable-next-line @typescript-eslint/no-require-imports, @typescript-eslint/no-explicit-any
+		// eslint-disable-next-line @typescript-eslint/no-explicit-any
 		const remote = electron.remote ?? (require as any)("@electron/remote");
 		const { BrowserWindow } = remote;
 
-		// eslint-disable-next-line @typescript-eslint/no-explicit-any
 		const win = new BrowserWindow({
 			show: false,
 			width: 800,

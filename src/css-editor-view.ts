@@ -142,7 +142,7 @@ export class CssEditorView extends ItemView {
 		applyChip.createSpan({ text: "Apply to note" });
 		applyChip.addEventListener("mouseenter", () => applyChip.style.background = "var(--background-modifier-hover)");
 		applyChip.addEventListener("mouseleave", () => applyChip.style.background = "");
-		applyChip.addEventListener("click", () => this.applyThemeToActiveNote());
+		applyChip.addEventListener("click", () => void this.applyThemeToActiveNote());
 
 		// Spacer to push status to the right
 		infoBar.createDiv({ attr: { style: "flex:1;" } });
@@ -297,7 +297,9 @@ export class CssEditorView extends ItemView {
 		if (this.saveTimer !== null) clearTimeout(this.saveTimer);
 		this.saveTimer = setTimeout(() => {
 			this.saveTimer = null;
-			this.flushSave();
+			// flushSave handles its own errors (Notice + console.error) and
+			// never rejects, so discarding the promise here loses nothing.
+			void this.flushSave();
 		}, AUTOSAVE_DELAY_MS);
 	}
 
@@ -347,7 +349,7 @@ export class CssEditorView extends ItemView {
 	}
 
 	/** Sets the currently edited theme as typeset-theme on the active markdown note. */
-	private applyThemeToActiveNote(): void {
+	private async applyThemeToActiveNote(): Promise<void> {
 		if (!this.activeTheme) return;
 
 		// Find the most recent markdown file — check active file first,
@@ -363,10 +365,22 @@ export class CssEditorView extends ItemView {
 			return;
 		}
 
+		// Captured before the await: the frontmatter write is async and the
+		// active theme can change while it is still in flight.
 		const themeName = this.activeTheme.filename;
-		this.app.fileManager.processFrontMatter(file, (fm) => {
-			fm["typeset-theme"] = themeName;
-		});
-		new Notice(`Theme "${this.activeTheme.name}" applied to ${file.basename}`);
+		const displayName = this.activeTheme.name;
+		try {
+			await this.app.fileManager.processFrontMatter(file, fm => {
+				fm["typeset-theme"] = themeName;
+			});
+		} catch (err) {
+			console.error("[Typeset] Failed to apply theme to note:", err);
+			new Notice(
+				"Typeset: could not apply the theme to this note. Check the console for details.",
+			);
+			return;
+		}
+		// Only claim success once the write has actually landed.
+		new Notice(`Theme "${displayName}" applied to ${file.basename}`);
 	}
 }

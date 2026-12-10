@@ -1,6 +1,6 @@
 // settings.ts — Plugin settings and Settings Tab UI
 
-import { AbstractInputSuggest, App, Plugin, PluginSettingTab, Setting, TFolder } from "obsidian";
+import { AbstractInputSuggest, App, Notice, Plugin, PluginSettingTab, Setting, TFolder } from "obsidian";
 import { TypesetPreviewView, VIEW_TYPE_PREVIEW } from "./preview-view";
 import type { ThemeInfo } from "./types";
 
@@ -172,6 +172,11 @@ export class TypesetSettingTab extends PluginSettingTab {
 					await this.save(this.settings);
 				});
 			});
+		}).catch((err: unknown) => {
+			console.error("[Typeset] Failed to load the theme list:", err);
+			new Notice(
+				"Typeset: could not load the theme list. Check the console for details.",
+			);
 		});
 
 		// --- Page Layout ---
@@ -377,20 +382,24 @@ export class TypesetSettingTab extends PluginSettingTab {
 
 		// ── Top & Bottom ──────────────────────────────────────────────────────
 		containerEl.createEl("p", { text: "Top & Bottom", cls: "typeset-margin-group-label" });
-		let tbWarning!: HTMLDivElement;
+		// updateTB closes over tbWarning, which is created after the fields so the
+		// warning renders below them. makeField only stores the callback in an
+		// onChange handler, so tbWarning is always initialised before it runs.
 		const updateTB = () => renderPairWarnings(tbWarning, "top", "bottom", pageH, "height");
 		makeField("top", updateTB);
 		makeField("bottom", updateTB);
-		tbWarning = containerEl.createDiv({ cls: "typeset-margin-pair-warning" });
+		const tbWarning = containerEl.createDiv({ cls: "typeset-margin-pair-warning" });
 		updateTB();
 
 		// ── Left & Right ──────────────────────────────────────────────────────
 		containerEl.createEl("p", { text: "Left & Right", cls: "typeset-margin-group-label" });
-		let lrWarning!: HTMLDivElement;
+		// updateLR closes over lrWarning, which is created after the fields so the
+		// warning renders below them. makeField only stores the callback in an
+		// onChange handler, so lrWarning is always initialised before it runs.
 		const updateLR = () => renderPairWarnings(lrWarning, "left", "right", pageW, "width");
 		makeField("left", updateLR);
 		makeField("right", updateLR);
-		lrWarning = containerEl.createDiv({ cls: "typeset-margin-pair-warning" });
+		const lrWarning = containerEl.createDiv({ cls: "typeset-margin-pair-warning" });
 		updateLR();
 
 		// --- Advanced ---
