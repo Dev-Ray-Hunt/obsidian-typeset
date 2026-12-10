@@ -3,11 +3,7 @@ import { CssEditorView, VIEW_TYPE_CSS_EDITOR } from "./css-editor-view";
 import { TypesetPreviewView, VIEW_TYPE_PREVIEW } from "./preview-view";
 import { NewStylesheetModal } from "./new-stylesheet-modal";
 import { TypesetSettings } from "./types";
-import {
-	loadSettings,
-	saveSettings,
-	TypesetSettingTab,
-} from "./settings";
+import { loadSettings, saveSettings, TypesetSettingTab } from "./settings";
 import { CssManager } from "./css-manager";
 import { TypesetThemeSuggest } from "./typeset-suggest";
 import { ThemePickerModal } from "./theme-picker-modal";
@@ -15,30 +11,22 @@ import { ThemePickerModal } from "./theme-picker-modal";
 export default class TypesetPlugin extends Plugin {
 	settings!: TypesetSettings;
 	cssManager!: CssManager;
-	
-
 
 	async onload(): Promise<void> {
 		this.settings = await loadSettings(this);
 		this.cssManager = new CssManager(this.app);
 		this.registerEditorSuggest(new TypesetThemeSuggest(this.app));
-		this.registerView(
-			VIEW_TYPE_CSS_EDITOR,
-			leaf => new CssEditorView(leaf, this),
-		);
-		this.registerView(
-			VIEW_TYPE_PREVIEW,
-			leaf => new TypesetPreviewView(leaf, this),
-		);
+		this.registerView(VIEW_TYPE_CSS_EDITOR, (leaf) => new CssEditorView(leaf, this));
+		this.registerView(VIEW_TYPE_PREVIEW, (leaf) => new TypesetPreviewView(leaf, this));
 
 		this.addSettingTab(
 			new TypesetSettingTab(
 				this.app,
 				this,
 				this.settings,
-				settings => saveSettings(this, settings),
-				() => this.cssManager.getAvailableThemes(),
-			),
+				(settings) => saveSettings(this, settings),
+				() => this.cssManager.getAvailableThemes()
+			)
 		);
 
 		// -----------------------------------------------------------------------
@@ -56,7 +44,6 @@ export default class TypesetPlugin extends Plugin {
 			const exporter = new PdfExporter(this.app, this.settings);
 			await exporter.export(file);
 		};
-		
 
 		// -----------------------------------------------------------------------
 		// Command Palette entry
@@ -90,8 +77,7 @@ export default class TypesetPlugin extends Plugin {
 			id: "open-css-editor",
 			name: "Open CSS editor",
 			callback: async () => {
-				const existing =
-					this.app.workspace.getLeavesOfType(VIEW_TYPE_CSS_EDITOR);
+				const existing = this.app.workspace.getLeavesOfType(VIEW_TYPE_CSS_EDITOR);
 				if (existing.length > 0) {
 					await this.app.workspace.revealLeaf(existing[0]);
 					return;
@@ -121,7 +107,7 @@ export default class TypesetPlugin extends Plugin {
 						// so it loads the newly created file.
 						this.app.workspace
 							.getLeavesOfType(VIEW_TYPE_CSS_EDITOR)
-							.forEach(leaf => leaf.detach());
+							.forEach((leaf) => leaf.detach());
 						await this.app.workspace
 							.getLeaf(true)
 							.setViewState({ type: VIEW_TYPE_CSS_EDITOR, active: true });
@@ -142,8 +128,7 @@ export default class TypesetPlugin extends Plugin {
 			id: "focus-css-editor-search",
 			name: "Focus CSS editor search",
 			callback: async () => {
-				const leaves =
-					this.app.workspace.getLeavesOfType(VIEW_TYPE_CSS_EDITOR);
+				const leaves = this.app.workspace.getLeavesOfType(VIEW_TYPE_CSS_EDITOR);
 				if (leaves.length === 0) return;
 				const view = leaves[0].view;
 				if (view instanceof CssEditorView) {
@@ -161,8 +146,7 @@ export default class TypesetPlugin extends Plugin {
 			id: "open-print-preview",
 			name: "Open print preview",
 			callback: async () => {
-				const existing =
-					this.app.workspace.getLeavesOfType(VIEW_TYPE_PREVIEW);
+				const existing = this.app.workspace.getLeavesOfType(VIEW_TYPE_PREVIEW);
 				if (existing.length > 0) {
 					await this.app.workspace.revealLeaf(existing[0]);
 					return;

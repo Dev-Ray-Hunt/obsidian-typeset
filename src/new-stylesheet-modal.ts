@@ -10,7 +10,7 @@ import { App, Modal } from "obsidian";
  */
 export function validateStylesheetName(name: string): string | null {
 	if (!name.trim()) return "Name cannot be empty.";
-	if (/[/\\]/.test(name)) return 'Name cannot contain slashes.';
+	if (/[/\\]/.test(name)) return "Name cannot contain slashes.";
 	if (name === ".." || name === ".") return "That's not a valid name.";
 	if (name.includes("..")) return 'Name cannot contain "..".';
 	return null;

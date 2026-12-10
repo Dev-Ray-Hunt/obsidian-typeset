@@ -1,6 +1,14 @@
 // settings.ts — Plugin settings and Settings Tab UI
 
-import { AbstractInputSuggest, App, Notice, Plugin, PluginSettingTab, Setting, TFolder } from "obsidian";
+import {
+	AbstractInputSuggest,
+	App,
+	Notice,
+	Plugin,
+	PluginSettingTab,
+	Setting,
+	TFolder,
+} from "obsidian";
 import { TypesetPreviewView, VIEW_TYPE_PREVIEW } from "./preview-view";
 import type { ThemeInfo } from "./types";
 
@@ -10,7 +18,7 @@ import type { ThemeInfo } from "./types";
 class FolderSuggest extends AbstractInputSuggest<TFolder> {
 	constructor(
 		app: App,
-		private inputEl: HTMLInputElement,
+		private inputEl: HTMLInputElement
 	) {
 		super(app, inputEl);
 	}
@@ -20,8 +28,7 @@ class FolderSuggest extends AbstractInputSuggest<TFolder> {
 		return this.app.vault
 			.getAllLoadedFiles()
 			.filter(
-				(f): f is TFolder =>
-					f instanceof TFolder && f.path.toLowerCase().includes(lower),
+				(f): f is TFolder => f instanceof TFolder && f.path.toLowerCase().includes(lower)
 			)
 			.sort((a, b) => a.path.localeCompare(b.path));
 	}
@@ -50,14 +57,11 @@ export const DEFAULT_SETTINGS: TypesetSettings = {
 };
 
 // Page dimensions in mm — used to warn when margins exceed the page size.
-const PAGE_DIMENSIONS_MM: Record<
-	Exclude<PageSize, PageSize.Custom>,
-	{ w: number; h: number }
-> = {
-	[PageSize.A4]:     { w: 210,   h: 297   },
+const PAGE_DIMENSIONS_MM: Record<Exclude<PageSize, PageSize.Custom>, { w: number; h: number }> = {
+	[PageSize.A4]: { w: 210, h: 297 },
 	[PageSize.Letter]: { w: 215.9, h: 279.4 },
-	[PageSize.Legal]:  { w: 215.9, h: 355.6 },
-	[PageSize.A5]:     { w: 148,   h: 210   },
+	[PageSize.Legal]: { w: 215.9, h: 355.6 },
+	[PageSize.A5]: { w: 148, h: 210 },
 };
 
 function toMm(value: number, unit: "mm" | "in" | "px"): number {
@@ -81,7 +85,7 @@ function deepMerge<T>(defaults: T, saved: Partial<T>): T {
 		) {
 			result[key] = deepMerge(
 				defaultVal as Record<string, unknown>,
-				savedVal as Record<string, unknown>,
+				savedVal as Record<string, unknown>
 			);
 		} else if (savedVal !== undefined) {
 			result[key] = savedVal;
@@ -95,10 +99,10 @@ function deepMerge<T>(defaults: T, saved: Partial<T>): T {
 function sanitizeSettings(s: TypesetSettings): TypesetSettings {
 	const { margins } = s.defaultLayout;
 	const fix = (v: number) => (isNaN(v) ? 0 : v);
-	margins.top    = fix(margins.top);
-	margins.right  = fix(margins.right);
+	margins.top = fix(margins.top);
+	margins.right = fix(margins.right);
 	margins.bottom = fix(margins.bottom);
-	margins.left   = fix(margins.left);
+	margins.left = fix(margins.left);
 	return s;
 }
 
@@ -107,10 +111,7 @@ export async function loadSettings(plugin: Plugin): Promise<TypesetSettings> {
 	return sanitizeSettings(deepMerge(DEFAULT_SETTINGS, saved));
 }
 
-export async function saveSettings(
-	plugin: Plugin,
-	settings: TypesetSettings,
-): Promise<void> {
+export async function saveSettings(plugin: Plugin, settings: TypesetSettings): Promise<void> {
 	await plugin.saveData(settings);
 	// Refresh any open preview panes so they pick up the new settings.
 	for (const leaf of plugin.app.workspace.getLeavesOfType(VIEW_TYPE_PREVIEW)) {
@@ -130,7 +131,7 @@ export class TypesetSettingTab extends PluginSettingTab {
 		plugin: Plugin,
 		settings: TypesetSettings,
 		save: (settings: TypesetSettings) => Promise<void>,
-		getThemes: () => Promise<ThemeInfo[]>,
+		getThemes: () => Promise<ThemeInfo[]>
 	) {
 		super(app, plugin);
 		this.settings = settings;
@@ -151,33 +152,31 @@ export class TypesetSettingTab extends PluginSettingTab {
 		// getAvailableThemes() resolves (it's async — reads from disk).
 		const themeDropdownSetting = new Setting(containerEl)
 			.setName("Default theme")
-			.setDesc(
-				"Theme applied when a note has no typeset-theme set in its frontmatter.",
-			);
+			.setDesc("Theme applied when a note has no typeset-theme set in its frontmatter.");
 
-		this.getThemes().then(themes => {
-			themeDropdownSetting.addDropdown(drop => {
-				for (const theme of themes) {
-					const label = theme.isBuiltIn
-						? `${theme.name} (built-in)`
-						: theme.name;
-					drop.addOption(theme.filename, label);
-				}
-				// Fall back gracefully if the saved value isn't in the list.
-				const saved = this.settings.activeTheme;
-				const valid = themes.find(t => t.filename === saved);
-				drop.setValue(valid ? saved : (themes[0]?.filename ?? ""));
-				drop.onChange(async value => {
-					this.settings.activeTheme = value;
-					await this.save(this.settings);
+		this.getThemes()
+			.then((themes) => {
+				themeDropdownSetting.addDropdown((drop) => {
+					for (const theme of themes) {
+						const label = theme.isBuiltIn ? `${theme.name} (built-in)` : theme.name;
+						drop.addOption(theme.filename, label);
+					}
+					// Fall back gracefully if the saved value isn't in the list.
+					const saved = this.settings.activeTheme;
+					const valid = themes.find((t) => t.filename === saved);
+					drop.setValue(valid ? saved : (themes[0]?.filename ?? ""));
+					drop.onChange(async (value) => {
+						this.settings.activeTheme = value;
+						await this.save(this.settings);
+					});
 				});
+			})
+			.catch((err: unknown) => {
+				console.error("[Typeset] Failed to load the theme list:", err);
+				new Notice(
+					"Typeset: could not load the theme list. Check the console for details."
+				);
 			});
-		}).catch((err: unknown) => {
-			console.error("[Typeset] Failed to load the theme list:", err);
-			new Notice(
-				"Typeset: could not load the theme list. Check the console for details.",
-			);
-		});
 
 		// --- Page Layout ---
 		containerEl.createEl("h3", { text: "Page Layout" });
@@ -185,7 +184,7 @@ export class TypesetSettingTab extends PluginSettingTab {
 		new Setting(containerEl)
 			.setName("Page size")
 			.setDesc("Paper size used when exporting to PDF.")
-			.addDropdown(drop =>
+			.addDropdown((drop) =>
 				drop
 					.addOptions({
 						[PageSize.A4]: "A4",
@@ -195,11 +194,11 @@ export class TypesetSettingTab extends PluginSettingTab {
 						[PageSize.Custom]: "Custom",
 					})
 					.setValue(this.settings.defaultLayout.size)
-					.onChange(async value => {
+					.onChange(async (value) => {
 						this.settings.defaultLayout.size = value as PageSize;
 						await this.save(this.settings);
 						this.display();
-					}),
+					})
 			);
 
 		if (this.settings.defaultLayout.size === PageSize.Custom) {
@@ -208,63 +207,50 @@ export class TypesetSettingTab extends PluginSettingTab {
 			new Setting(containerEl)
 				.setName("Custom width")
 				.setDesc(`Page width (${unit})`)
-				.addText(text =>
+				.addText((text) =>
 					text
 						.setPlaceholder("210")
-						.setValue(
-							String(
-								this.settings.defaultLayout.customWidth ?? "",
-							),
-						)
-						.onChange(async value => {
+						.setValue(String(this.settings.defaultLayout.customWidth ?? ""))
+						.onChange(async (value) => {
 							const parsed = parseFloat(value);
-							this.settings.defaultLayout.customWidth = isNaN(
-								parsed,
-							)
+							this.settings.defaultLayout.customWidth = isNaN(parsed)
 								? undefined
 								: Math.max(1, parsed);
 							await this.save(this.settings);
-						}),
+						})
 				);
 
 			new Setting(containerEl)
 				.setName("Custom height")
 				.setDesc(`Page height (${unit})`)
-				.addText(text =>
+				.addText((text) =>
 					text
 						.setPlaceholder("297")
-						.setValue(
-							String(
-								this.settings.defaultLayout.customHeight ?? "",
-							),
-						)
-						.onChange(async value => {
+						.setValue(String(this.settings.defaultLayout.customHeight ?? ""))
+						.onChange(async (value) => {
 							const parsed = parseFloat(value);
-							this.settings.defaultLayout.customHeight = isNaN(
-								parsed,
-							)
+							this.settings.defaultLayout.customHeight = isNaN(parsed)
 								? undefined
 								: Math.max(1, parsed);
 							await this.save(this.settings);
-						}),
+						})
 				);
 		}
 
 		new Setting(containerEl)
 			.setName("Orientation")
 			.setDesc("Portrait or Landscape.")
-			.addDropdown(drop =>
+			.addDropdown((drop) =>
 				drop
 					.addOptions({
 						[PageOrientation.Portrait]: "Portrait",
 						[PageOrientation.Landscape]: "Landscape",
 					})
 					.setValue(this.settings.defaultLayout.orientation)
-					.onChange(async value => {
-						this.settings.defaultLayout.orientation =
-							value as PageOrientation;
+					.onChange(async (value) => {
+						this.settings.defaultLayout.orientation = value as PageOrientation;
 						await this.save(this.settings);
-					}),
+					})
 			);
 
 		// --- Margins ---
@@ -273,18 +259,15 @@ export class TypesetSettingTab extends PluginSettingTab {
 		new Setting(containerEl)
 			.setName("Margin unit")
 			.setDesc("Unit applied to all four margin values.")
-			.addDropdown(drop =>
+			.addDropdown((drop) =>
 				drop
 					.addOptions({ mm: "mm", in: "in" })
 					.setValue(this.settings.defaultLayout.margins.unit)
-					.onChange(async value => {
-						this.settings.defaultLayout.margins.unit = value as
-							| "mm"
-							| "in"
-							| "px";
+					.onChange(async (value) => {
+						this.settings.defaultLayout.margins.unit = value as "mm" | "in" | "px";
 						await this.save(this.settings);
 						this.display();
-					}),
+					})
 			);
 
 		const layout = this.settings.defaultLayout;
@@ -292,7 +275,8 @@ export class TypesetSettingTab extends PluginSettingTab {
 		const u = m.unit;
 
 		// Resolve page dimensions (mm), swapped for landscape.
-		let pageW = 0, pageH = 0;
+		let pageW = 0,
+			pageH = 0;
 		if (layout.size !== PageSize.Custom) {
 			const base = PAGE_DIMENSIONS_MM[layout.size as Exclude<PageSize, PageSize.Custom>];
 			if (base) {
@@ -310,16 +294,16 @@ export class TypesetSettingTab extends PluginSettingTab {
 		// paired warning can be updated whenever either field changes.
 		const makeField = (
 			side: "top" | "bottom" | "left" | "right",
-			updateWarning: () => void,
+			updateWarning: () => void
 		) => {
 			new Setting(containerEl)
 				.setName(side.charAt(0).toUpperCase() + side.slice(1))
 				.setDesc(`${side.charAt(0).toUpperCase() + side.slice(1)} margin (${u})`)
-				.addText(text =>
+				.addText((text) =>
 					text
 						.setPlaceholder("20")
 						.setValue(String(m[side]))
-						.onChange(async value => {
+						.onChange(async (value) => {
 							raw[side] = value;
 							const parsed = parseFloat(value);
 							if (!isNaN(parsed)) {
@@ -327,7 +311,7 @@ export class TypesetSettingTab extends PluginSettingTab {
 								await this.save(this.settings);
 							}
 							updateWarning();
-						}),
+						})
 				);
 		};
 
@@ -344,7 +328,7 @@ export class TypesetSettingTab extends PluginSettingTab {
 			sideA: "top" | "bottom" | "left" | "right",
 			sideB: "top" | "bottom" | "left" | "right",
 			pageLimit: number, // mm; 0 = custom page (skip size check)
-			dimension: "height" | "width",
+			dimension: "height" | "width"
 		) => {
 			el.empty();
 			const msgs: string[] = [];
@@ -357,27 +341,30 @@ export class TypesetSettingTab extends PluginSettingTab {
 			}
 			for (const side of [sideA, sideB]) {
 				if (m[side] < 0)
-					msgs.push(`${cap(side)} margin is negative — content may overflow the page edge.`);
+					msgs.push(
+						`${cap(side)} margin is negative — content may overflow the page edge.`
+					);
 			}
 			if (pageLimit > 0) {
 				const combined = toMm(m[sideA], u) + toMm(m[sideB], u);
 				const available = pageLimit - combined;
-				const availableDisplay = fromMm(Math.max(available, 0), u).toFixed(u === "in" ? 2 : 1);
-				const threshold = pageLimit * 0.10;
+				const availableDisplay = fromMm(Math.max(available, 0), u).toFixed(
+					u === "in" ? 2 : 1
+				);
+				const threshold = pageLimit * 0.1;
 
 				if (available <= 0) {
 					msgs.push(
-						`${cap(sideA)} + ${sideB} leaves no room for content — reduce margins to fit within the page ${dimension}.`,
+						`${cap(sideA)} + ${sideB} leaves no room for content — reduce margins to fit within the page ${dimension}.`
 					);
 				} else if (available < threshold) {
 					msgs.push(
-						`Only ${availableDisplay} ${u} available for content (less than 10% of page ${dimension}).`,
+						`Only ${availableDisplay} ${u} available for content (less than 10% of page ${dimension}).`
 					);
 				}
 			}
 
-			for (const msg of msgs)
-				el.createEl("p", { text: msg, cls: "typeset-margin-warning" });
+			for (const msg of msgs) el.createEl("p", { text: msg, cls: "typeset-margin-warning" });
 		};
 
 		// ── Top & Bottom ──────────────────────────────────────────────────────
@@ -408,15 +395,13 @@ export class TypesetSettingTab extends PluginSettingTab {
 		new Setting(containerEl)
 			.setName("Edit built-in themes")
 			.setDesc(
-				"Allow editing built-in themes directly in the CSS editor. Changes are saved back to the plugin's built-in folder.",
+				"Allow editing built-in themes directly in the CSS editor. Changes are saved back to the plugin's built-in folder."
 			)
-			.addToggle(toggle =>
-				toggle
-					.setValue(this.settings.editBuiltInThemes)
-					.onChange(async value => {
-						this.settings.editBuiltInThemes = value;
-						await this.save(this.settings);
-					}),
+			.addToggle((toggle) =>
+				toggle.setValue(this.settings.editBuiltInThemes).onChange(async (value) => {
+					this.settings.editBuiltInThemes = value;
+					await this.save(this.settings);
+				})
 			);
 
 		// --- Export ---
@@ -425,13 +410,12 @@ export class TypesetSettingTab extends PluginSettingTab {
 		new Setting(containerEl)
 			.setName("Output folder")
 			.setDesc(
-				"Vault-relative folder where exported PDFs are saved. Leave blank to save next to the note.",
+				"Vault-relative folder where exported PDFs are saved. Leave blank to save next to the note."
 			)
-			.addText(text => {
-				text
-					.setPlaceholder("e.g. Exports/PDF")
+			.addText((text) => {
+				text.setPlaceholder("e.g. Exports/PDF")
 					.setValue(this.settings.outputFolder)
-					.onChange(async value => {
+					.onChange(async (value) => {
 						this.settings.outputFolder = value;
 						await this.save(this.settings);
 					});

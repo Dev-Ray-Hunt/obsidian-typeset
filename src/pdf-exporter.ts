@@ -21,10 +21,10 @@ import { join } from "path";
 // versions. Custom sizes still use microns (the only option for arbitrary dims).
 // ---------------------------------------------------------------------------
 const PAGE_SIZE_STRINGS: Record<Exclude<PageSize, PageSize.Custom>, string> = {
-	[PageSize.A4]:     "A4",
+	[PageSize.A4]: "A4",
 	[PageSize.Letter]: "Letter",
-	[PageSize.Legal]:  "Legal",
-	[PageSize.A5]:     "A5",
+	[PageSize.Legal]: "Legal",
+	[PageSize.A5]: "A5",
 };
 
 // Used only for Custom page size — Electron needs microns for arbitrary dims.
@@ -41,7 +41,10 @@ function toMicronsForCustom(value: number, unit: "mm" | "in" | "px"): number {
 export class PdfExporter {
 	private cssManager: CssManager;
 
-	constructor(private app: App, private settings: TypesetSettings) {
+	constructor(
+		private app: App,
+		private settings: TypesetSettings
+	) {
 		this.cssManager = new CssManager(app);
 	}
 
@@ -71,22 +74,25 @@ export class PdfExporter {
 		//                          → assigned theme layoutOverrides
 		// ------------------------------------------------------------------
 		const { defaultTheme, assignedTheme } = await resolveThemes(
-			this.app, file, this.settings, this.cssManager,
+			this.app,
+			file,
+			this.settings,
+			this.cssManager
 		);
 
 		// Merge layout: settings → default theme hints → assigned theme hints.
 		const effectiveLayout = mergeLayout(
 			this.settings.defaultLayout,
 			defaultTheme.layoutOverrides,
-			assignedTheme?.layoutOverrides,
+			assignedTheme?.layoutOverrides
 		);
 
 		console.log(
 			`[Typeset] Effective layout: size=${effectiveLayout.size}, ` +
-			`orientation=${effectiveLayout.orientation}, ` +
-			`margins=${JSON.stringify(effectiveLayout.margins)}, ` +
-			`defaultTheme="${defaultTheme.name}"` +
-			(assignedTheme ? `, assignedTheme="${assignedTheme.name}"` : ""),
+				`orientation=${effectiveLayout.orientation}, ` +
+				`margins=${JSON.stringify(effectiveLayout.margins)}, ` +
+				`defaultTheme="${defaultTheme.name}"` +
+				(assignedTheme ? `, assignedTheme="${assignedTheme.name}"` : "")
 		);
 
 		// ------------------------------------------------------------------
@@ -97,7 +103,7 @@ export class PdfExporter {
 		// ------------------------------------------------------------------
 		let themeCss = await this.cssManager.loadThemeCss(defaultTheme);
 		if (assignedTheme) {
-			themeCss += "\n" + await this.cssManager.loadThemeCss(assignedTheme);
+			themeCss += "\n" + (await this.cssManager.loadThemeCss(assignedTheme));
 		}
 
 		const html = buildPdfHtml({
@@ -129,9 +135,7 @@ export class PdfExporter {
 		try {
 			// Load HTML via a data URI. encodeURIComponent handles all special
 			// characters and avoids the escaping pitfalls of document.write().
-			await win.loadURL(
-				`data:text/html;charset=utf-8,${encodeURIComponent(html)}`,
-			);
+			await win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
 
 			// Resolve Electron page size for printToPDF options.
 			const { margins } = effectiveLayout;
@@ -148,14 +152,15 @@ export class PdfExporter {
 				const h = toMicronsForCustom(effectiveLayout.customHeight, u);
 				pageSize = landscape ? { width: h, height: w } : { width: w, height: h };
 			} else {
-				pageSize = PAGE_SIZE_STRINGS[effectiveLayout.size as Exclude<PageSize, PageSize.Custom>]
-					?? "A4";
+				pageSize =
+					PAGE_SIZE_STRINGS[effectiveLayout.size as Exclude<PageSize, PageSize.Custom>] ??
+					"A4";
 			}
 
 			const pdfBuffer: Buffer = await win.webContents.printToPDF({
 				pageSize,
 				landscape,
-				marginsType: 0,       // honour CSS @page margins
+				marginsType: 0, // honour CSS @page margins
 				printBackground: true,
 			});
 			console.log(`Typeset: PDF buffer size = ${pdfBuffer.length} bytes`);
@@ -163,8 +168,8 @@ export class PdfExporter {
 			// ------------------------------------------------------------------
 			// Step 5: Write PDF to vault
 			// ------------------------------------------------------------------
-			const pdfName    = `${file.basename}.pdf`;
-			const folder     = this.settings.outputFolder.trim();
+			const pdfName = `${file.basename}.pdf`;
+			const folder = this.settings.outputFolder.trim();
 			const outputPath = folder ? `${folder}/${pdfName}` : pdfName;
 
 			if (folder && !(await this.app.vault.adapter.exists(folder))) {
@@ -177,7 +182,6 @@ export class PdfExporter {
 
 			new Notice(`PDF saved to: ${outputPath}`, 5000);
 			console.log(`Typeset: PDF exported to "${outputPath}"`);
-
 		} catch (err) {
 			new Notice("Export failed — check the developer console for details.", 0);
 			console.error("[Obsidian Typeset] Export failed:", err);
@@ -186,4 +190,3 @@ export class PdfExporter {
 		}
 	}
 }
-

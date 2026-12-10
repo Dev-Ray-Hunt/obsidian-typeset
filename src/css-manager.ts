@@ -12,13 +12,7 @@
 //   500 characters of the CSS file. Falls back to title-casing the filename.
 
 import { App } from "obsidian";
-import {
-	PageLayout,
-	PageMargins,
-	PageOrientation,
-	PageSize,
-	ThemeInfo,
-} from "./types";
+import { PageLayout, PageMargins, PageOrientation, PageSize, ThemeInfo } from "./types";
 
 const PLUGIN_ID = "obsidian-typeset";
 
@@ -33,9 +27,9 @@ export class CssManager {
 	readonly themesDir: string;
 
 	constructor(private app: App) {
-		this.pluginDir  = `${app.vault.configDir}/plugins/${PLUGIN_ID}`;
+		this.pluginDir = `${app.vault.configDir}/plugins/${PLUGIN_ID}`;
 		this.builtInDir = `${this.pluginDir}/built-in`;
-		this.themesDir  = `${this.pluginDir}/themes`;
+		this.themesDir = `${this.pluginDir}/themes`;
 	}
 
 	/**
@@ -111,7 +105,7 @@ export class CssManager {
 			if (!exists) return [];
 
 			const { files } = await this.app.vault.adapter.list(this.builtInDir);
-			const cssFiles = files.filter(f => f.endsWith(".css"));
+			const cssFiles = files.filter((f) => f.endsWith(".css"));
 
 			const themes: ThemeInfo[] = [];
 			for (const filepath of cssFiles) {
@@ -160,7 +154,7 @@ export class CssManager {
 			if (!exists) return [];
 
 			const { files } = await this.app.vault.adapter.list(this.themesDir);
-			const cssFiles = files.filter(f => f.endsWith(".css"));
+			const cssFiles = files.filter((f) => f.endsWith(".css"));
 
 			const themes: ThemeInfo[] = [];
 			for (const filepath of cssFiles) {
@@ -233,8 +227,7 @@ export function parseLayoutOverride(css: string): Partial<PageLayout> | null {
 	const orientMatch = parts.match(/\borientation=(\w+)/i);
 	if (orientMatch) {
 		const orient = orientMatch[1] as PageOrientation;
-		if (Object.values(PageOrientation).includes(orient))
-			result.orientation = orient;
+		if (Object.values(PageOrientation).includes(orient)) result.orientation = orient;
 	}
 
 	// margins=20mm  — applies the same value to all four sides
@@ -255,5 +248,5 @@ function filenameToTitle(filename: string): string {
 }
 
 function toTitleCase(str: string): string {
-	return str.replace(/\b\w/g, c => c.toUpperCase());
+	return str.replace(/\b\w/g, (c) => c.toUpperCase());
 }

@@ -201,7 +201,7 @@ export function extractCssBlocks(state: EditorState): CssBlock[] {
 	const blocks: CssBlock[] = [];
 	const tree = syntaxTree(state);
 
-	tree.cursor().iterate(node => {
+	tree.cursor().iterate((node) => {
 		if (node.name !== "RuleSet") return;
 
 		const ruleSetNode = node.node;
@@ -210,9 +210,7 @@ export function extractCssBlocks(state: EditorState): CssBlock[] {
 
 		const selectorFrom = node.from;
 		const selectorTo = blockNode.from;
-		const selectorText = state.doc
-			.sliceString(selectorFrom, selectorTo)
-			.trim();
+		const selectorText = state.doc.sliceString(selectorFrom, selectorTo).trim();
 
 		// Collect every Declaration directly inside this Block.
 		const declarations: CssDeclaration[] = [];
@@ -231,7 +229,13 @@ export function extractCssBlocks(state: EditorState): CssBlock[] {
 			child = child.nextSibling;
 		}
 
-		blocks.push({ selectorText, selectorFrom, selectorTo, blockTo: blockNode.to, declarations });
+		blocks.push({
+			selectorText,
+			selectorFrom,
+			selectorTo,
+			blockTo: blockNode.to,
+			declarations,
+		});
 	});
 
 	return blocks;
@@ -290,9 +294,7 @@ function evalExpr(expr: BoolExpr, block: CssBlock): EvalResult {
 			const matched = l.matched && r.matched;
 			return {
 				matched,
-				selectorRanges: matched
-					? [...l.selectorRanges, ...r.selectorRanges]
-					: [],
+				selectorRanges: matched ? [...l.selectorRanges, ...r.selectorRanges] : [],
 				propRanges: matched ? [...l.propRanges, ...r.propRanges] : [],
 			};
 		}
@@ -322,7 +324,7 @@ function evalExpr(expr: BoolExpr, block: CssBlock): EvalResult {
  */
 export function evaluateQuery(
 	expr: BoolExpr,
-	blocks: CssBlock[],
+	blocks: CssBlock[]
 ): { selectorRanges: CharRange[]; propRanges: CharRange[] } {
 	const selSeen = new Set<string>();
 	const propSeen = new Set<string>();
@@ -440,5 +442,5 @@ export const cssSearchField = StateField.define<SearchFieldState>({
 	},
 
 	// Provide this field's decorations to the EditorView.
-	provide: field => EditorView.decorations.from(field, s => s.decorations),
+	provide: (field) => EditorView.decorations.from(field, (s) => s.decorations),
 });

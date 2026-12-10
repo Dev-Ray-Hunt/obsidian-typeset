@@ -100,7 +100,7 @@ describe("parseBlockClasses", () => {
 	});
 
 	// Obsidian wraps standalone lines in <p> — annotation must still be detected
-	it("handles Obsidian-wrapped annotation <p dir=\"auto\">{.stat-block}</p>", () => {
+	it('handles Obsidian-wrapped annotation <p dir="auto">{.stat-block}</p>', () => {
 		const input = `<table>\n<tr><td>data</td></tr>\n</table>\n<p dir="auto">{.stat-block}</p>`;
 		const output = parseBlockClasses(input);
 		expect(output).toContain('<table class="stat-block">');
@@ -139,29 +139,29 @@ describe("parseBlockClasses — callout + {.wide}", () => {
 			'<div class="callout callout-stat-block" data-callout="stat-block"><div class="callout-title" dir="auto"><div class="callout-icon"><svg>x</svg></div><div class="callout-title-inner">stat-block</div></div><div class="callout-content">',
 			'<h2 data-heading="Goblin" dir="auto">Goblin</h2>',
 			'<p dir="auto"><em>Small humanoid</em></p>',
-			'<table>',
-			'<thead><tr><th>STR</th><th>DEX</th></tr></thead>',
-			'<tbody><tr><td>8</td><td>14</td></tr></tbody>',
-			'</table>',
-			'</div></div>',
+			"<table>",
+			"<thead><tr><th>STR</th><th>DEX</th></tr></thead>",
+			"<tbody><tr><td>8</td><td>14</td></tr></tbody>",
+			"</table>",
+			"</div></div>",
 			'<p dir="auto">{.wide}</p>',
-		].join('\n');
+		].join("\n");
 		const output = parseBlockClasses(input);
-		expect(output).toContain('callout-stat-block wide');
-		expect(output).not.toContain('{.wide}');
+		expect(output).toContain("callout-stat-block wide");
+		expect(output).not.toContain("{.wide}");
 	});
 
 	it("applies .wide to outer callout div (multi-line closing)", () => {
 		const input = [
 			'<div class="callout callout-stat-block" data-callout="stat-block"><div class="callout-title"><div class="callout-icon"></div><div class="callout-title-inner">stat-block</div></div><div class="callout-content">',
-			'<p>Content</p>',
-			'</div>',
-			'</div>',
+			"<p>Content</p>",
+			"</div>",
+			"</div>",
 			'<p dir="auto">{.wide}</p>',
-		].join('\n');
+		].join("\n");
 		const output = parseBlockClasses(input);
-		expect(output).toContain('callout-stat-block wide');
-		expect(output).not.toContain('{.wide}');
+		expect(output).toContain("callout-stat-block wide");
+		expect(output).not.toContain("{.wide}");
 	});
 });
 

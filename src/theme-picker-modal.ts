@@ -13,7 +13,10 @@ import { ThemeInfo } from "./types";
 export class ThemePickerModal extends FuzzySuggestModal<ThemeInfo> {
 	private cssManager: CssManager;
 
-	constructor(app: App, private file: TFile) {
+	constructor(
+		app: App,
+		private file: TFile
+	) {
 		super(app);
 		this.cssManager = new CssManager(app);
 		this.setPlaceholder("Choose a theme for this note…");
@@ -50,13 +53,13 @@ export class ThemePickerModal extends FuzzySuggestModal<ThemeInfo> {
 		// onChooseItem is sync by interface so this cannot be awaited; surface
 		// any failure rather than dropping it silently.
 		void this.app.fileManager
-			.processFrontMatter(this.file, fm => {
+			.processFrontMatter(this.file, (fm) => {
 				fm["typeset-theme"] = theme.filename;
 			})
 			.catch((err: unknown) => {
 				console.error("[Typeset] Failed to set theme on note:", err);
 				new Notice(
-					"Typeset: could not set the theme on this note. Check the console for details.",
+					"Typeset: could not set the theme on this note. Check the console for details."
 				);
 			});
 	}

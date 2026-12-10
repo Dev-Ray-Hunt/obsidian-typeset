@@ -71,7 +71,8 @@ export class CssEditorView extends ItemView {
 		contentEl.empty();
 
 		// Use flex layout so search bar + info bar + editor stack correctly.
-		contentEl.style.cssText = "display:flex;flex-direction:column;height:100%;overflow:hidden;padding:0;";
+		contentEl.style.cssText =
+			"display:flex;flex-direction:column;height:100%;overflow:hidden;padding:0;";
 
 		// ── Load all themes ──────────────────────────────────────────────────
 		this.allThemes = await this.plugin.cssManager.getAvailableThemes();
@@ -81,8 +82,8 @@ export class CssEditorView extends ItemView {
 		// then fall back to the global active theme from settings.
 		const initialFilename = this.resolveInitialThemeFilename();
 		this.activeTheme =
-			this.allThemes.find(t => t.filename === initialFilename) ??
-			this.allThemes.find(t => t.filename === this.plugin.settings.activeTheme) ??
+			this.allThemes.find((t) => t.filename === initialFilename) ??
+			this.allThemes.find((t) => t.filename === this.plugin.settings.activeTheme) ??
 			this.allThemes[0] ??
 			null;
 
@@ -126,8 +127,14 @@ export class CssEditorView extends ItemView {
 			"-webkit-appearance:none;appearance:none;";
 		this.buildDropdown();
 		this.dropdown.addEventListener("change", () => this.onDropdownChange());
-		fileChipWrapper.addEventListener("mouseenter", () => fileChipWrapper.style.background = "var(--background-modifier-hover)");
-		fileChipWrapper.addEventListener("mouseleave", () => fileChipWrapper.style.background = "");
+		fileChipWrapper.addEventListener(
+			"mouseenter",
+			() => (fileChipWrapper.style.background = "var(--background-modifier-hover)")
+		);
+		fileChipWrapper.addEventListener(
+			"mouseleave",
+			() => (fileChipWrapper.style.background = "")
+		);
 
 		// Separator
 		infoBar.createSpan({ text: "·", attr: { style: "opacity:0.4;" } });
@@ -140,8 +147,11 @@ export class CssEditorView extends ItemView {
 		setIcon(applyIcon, "lucide-file-check");
 		applyIcon.style.cssText = "display:flex;align-items:center;width:12px;height:12px;";
 		applyChip.createSpan({ text: "Apply to note" });
-		applyChip.addEventListener("mouseenter", () => applyChip.style.background = "var(--background-modifier-hover)");
-		applyChip.addEventListener("mouseleave", () => applyChip.style.background = "");
+		applyChip.addEventListener(
+			"mouseenter",
+			() => (applyChip.style.background = "var(--background-modifier-hover)")
+		);
+		applyChip.addEventListener("mouseleave", () => (applyChip.style.background = ""));
 		applyChip.addEventListener("click", () => void this.applyThemeToActiveNote());
 
 		// Spacer to push status to the right
@@ -159,7 +169,8 @@ export class CssEditorView extends ItemView {
 		// ── CM6 editor ──────────────────────────────────────────────────────
 		const editorEl = contentEl.createDiv({ cls: "typeset-css-editor-cm" });
 		editorEl.style.cssText = "flex:1;min-height:0;overflow:auto;";
-		const isReadOnly = (this.activeTheme?.isBuiltIn && !this.plugin.settings.editBuiltInThemes) ?? false;
+		const isReadOnly =
+			(this.activeTheme?.isBuiltIn && !this.plugin.settings.editBuiltInThemes) ?? false;
 
 		const state = EditorState.create({
 			doc: css,
@@ -173,7 +184,8 @@ export class CssEditorView extends ItemView {
 				this.readOnlyCompartment.of(EditorState.readOnly.of(isReadOnly)),
 				EditorView.updateListener.of((update: ViewUpdate) => {
 					if (update.docChanged) {
-						const locked = this.activeTheme?.isBuiltIn && !this.plugin.settings.editBuiltInThemes;
+						const locked =
+							this.activeTheme?.isBuiltIn && !this.plugin.settings.editBuiltInThemes;
 						if (!locked) this.scheduleSave();
 					}
 				}),
@@ -240,9 +252,7 @@ export class CssEditorView extends ItemView {
 		// Replace editor content and toggle read-only based on theme + setting.
 		this.cmView.dispatch({
 			changes: { from: 0, to: this.cmView.state.doc.length, insert: css },
-			effects: this.readOnlyCompartment.reconfigure(
-				EditorState.readOnly.of(isReadOnly),
-			),
+			effects: this.readOnlyCompartment.reconfigure(EditorState.readOnly.of(isReadOnly)),
 		});
 
 		this.setStatus(isReadOnly ? "Read-only (built-in theme)" : "");
@@ -258,8 +268,7 @@ export class CssEditorView extends ItemView {
 	private resolveInitialThemeFilename(): string {
 		const activeFile = this.app.workspace.getActiveFile();
 		if (activeFile instanceof TFile) {
-			const fm =
-				this.app.metadataCache.getFileCache(activeFile)?.frontmatter;
+			const fm = this.app.metadataCache.getFileCache(activeFile)?.frontmatter;
 			const perNote = fm?.["typeset-theme"];
 			if (typeof perNote === "string" && perNote.trim()) return perNote;
 		}
@@ -271,9 +280,7 @@ export class CssEditorView extends ItemView {
 		if (!this.dropdown) return;
 		this.dropdown.empty();
 		for (const theme of this.allThemes) {
-			const label = theme.isBuiltIn
-				? `${theme.name} (built-in)`
-				: theme.name;
+			const label = theme.isBuiltIn ? `${theme.name} (built-in)` : theme.name;
 			const opt = this.dropdown.createEl("option", {
 				text: label,
 				value: theme.filename,
@@ -286,9 +293,7 @@ export class CssEditorView extends ItemView {
 
 	private async onDropdownChange(): Promise<void> {
 		if (!this.dropdown) return;
-		const theme = this.allThemes.find(
-			t => t.filename === this.dropdown!.value,
-		);
+		const theme = this.allThemes.find((t) => t.filename === this.dropdown!.value);
 		if (theme) await this.loadTheme(theme);
 	}
 
@@ -319,9 +324,7 @@ export class CssEditorView extends ItemView {
 			}
 		} catch (err) {
 			console.error("[Typeset] Auto-save failed:", err);
-			new Notice(
-				"Typeset: failed to save stylesheet. Check the console for details.",
-			);
+			new Notice("Typeset: failed to save stylesheet. Check the console for details.");
 		}
 	}
 
@@ -370,13 +373,13 @@ export class CssEditorView extends ItemView {
 		const themeName = this.activeTheme.filename;
 		const displayName = this.activeTheme.name;
 		try {
-			await this.app.fileManager.processFrontMatter(file, fm => {
+			await this.app.fileManager.processFrontMatter(file, (fm) => {
 				fm["typeset-theme"] = themeName;
 			});
 		} catch (err) {
 			console.error("[Typeset] Failed to apply theme to note:", err);
 			new Notice(
-				"Typeset: could not apply the theme to this note. Check the console for details.",
+				"Typeset: could not apply the theme to this note. Check the console for details."
 			);
 			return;
 		}
