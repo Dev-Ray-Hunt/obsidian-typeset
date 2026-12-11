@@ -12,7 +12,8 @@ const ANNOTATION_REGEX = /^\{\s*(\.[a-zA-Z_][\w-]*(?:\s+\.[a-zA-Z_][\w-]*)*)\s*\
 const P_WRAPPED_ANNOTATION_RE = /^<p[^>]*>(\{[^<]+\})<\/p>$/;
 
 // Matches any block-level opening or closing tag
-const BLOCK_TAGS = "p|h[1-6]|ul|ol|li|blockquote|table|thead|tbody|tr|th|td|pre|div|figure|figcaption|section|article|aside|header|footer|main|hr";
+const BLOCK_TAGS =
+	"p|h[1-6]|ul|ol|li|blockquote|table|thead|tbody|tr|th|td|pre|div|figure|figcaption|section|article|aside|header|footer|main|hr";
 const TAG_RE = new RegExp(`<(/?)(?:${BLOCK_TAGS})(\\s[^>]*)?>`, "g");
 
 // Void (self-closing) elements — have no closing tag, so they don't affect depth
@@ -61,7 +62,8 @@ export function parseBlockClasses(html: string): string {
 			const resultLine = result[j];
 
 			// Collect all block-level tags on this line with their positions
-			const tags: Array<{ isClose: boolean; tagName: string; start: number; full: string }> = [];
+			const tags: Array<{ isClose: boolean; tagName: string; start: number; full: string }> =
+				[];
 			for (const m of resultLine.matchAll(TAG_RE)) {
 				tags.push({
 					isClose: m[1] === "/",

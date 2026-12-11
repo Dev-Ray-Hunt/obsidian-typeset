@@ -32,18 +32,18 @@ export async function resolveThemes(
 	app: App,
 	file: TFile,
 	settings: TypesetSettings,
-	cssManager: CssManager,
+	cssManager: CssManager
 ): Promise<ResolvedThemes> {
 	const frontmatter = app.metadataCache.getFileCache(file)?.frontmatter;
 	const assignedThemeName = frontmatter?.["typeset-theme"] as string | undefined;
 	const defaultThemeName = settings.activeTheme;
 
 	const themes = await cssManager.getAvailableThemes();
-	const defaultTheme = themes.find(t => t.filename === defaultThemeName) ?? themes[0];
+	const defaultTheme = themes.find((t) => t.filename === defaultThemeName) ?? themes[0];
 
 	const assignedTheme =
 		assignedThemeName && assignedThemeName !== defaultThemeName
-			? (themes.find(t => t.filename === assignedThemeName) ?? null)
+			? (themes.find((t) => t.filename === assignedThemeName) ?? null)
 			: null;
 
 	return { defaultTheme, assignedTheme };
@@ -89,7 +89,7 @@ export function mergeLayout(
 export async function renderMarkdownToHtml(
 	app: App,
 	markdown: string,
-	filePath: string,
+	filePath: string
 ): Promise<string> {
 	const container = document.createElement("div");
 	const component = new Component();
@@ -126,10 +126,8 @@ let cachedObsidianCss: string | null = null;
  */
 export function captureObsidianCss(): string {
 	if (cachedObsidianCss === null) {
-		cachedObsidianCss = Array.from(
-			document.querySelectorAll<HTMLStyleElement>("style"),
-		)
-			.map(s => s.textContent ?? "")
+		cachedObsidianCss = Array.from(document.querySelectorAll<HTMLStyleElement>("style"))
+			.map((s) => s.textContent ?? "")
 			.join("\n");
 	}
 	return cachedObsidianCss;
@@ -141,10 +139,10 @@ export function captureObsidianCss(): string {
 
 /** @page size CSS value for standard page sizes. */
 const PAGE_SIZE_CSS: Record<Exclude<PageSize, PageSize.Custom>, string> = {
-	[PageSize.A4]:     "A4",
+	[PageSize.A4]: "A4",
 	[PageSize.Letter]: "Letter",
-	[PageSize.Legal]:  "Legal",
-	[PageSize.A5]:     "A5",
+	[PageSize.Legal]: "Legal",
+	[PageSize.A5]: "A5",
 };
 
 /**
@@ -197,17 +195,12 @@ export function buildPdfHtml(options: PdfHtmlOptions): string {
 	const { layout, obsidianCss, themeCss, bodyHtml } = options;
 	const { margins } = layout;
 	const u = margins.unit;
-	const marginCss =
-		`${margins.top}${u} ${margins.right}${u} ${margins.bottom}${u} ${margins.left}${u}`;
+	const marginCss = `${margins.top}${u} ${margins.right}${u} ${margins.bottom}${u} ${margins.left}${u}`;
 	const landscape = layout.orientation === PageOrientation.Landscape;
 
 	// Resolve @page size value
 	let pageSizeCss: string;
-	if (
-		layout.size === PageSize.Custom &&
-		layout.customWidth &&
-		layout.customHeight
-	) {
+	if (layout.size === PageSize.Custom && layout.customWidth && layout.customHeight) {
 		const w = `${layout.customWidth}${u}`;
 		const h = `${layout.customHeight}${u}`;
 		pageSizeCss = landscape ? `${h} ${w}` : `${w} ${h}`;

@@ -1,12 +1,27 @@
 // preview-view.ts — Split-pane print preview Obsidian View
 // M4 rework: iframe + srcdoc with live updates (Issues #39, #40, #42, #43)
 
-import { Component, ItemView, MarkdownRenderer, MarkdownView, Notice, TFile, WorkspaceLeaf, setIcon } from "obsidian";
+import {
+	Component,
+	ItemView,
+	MarkdownRenderer,
+	MarkdownView,
+	Notice,
+	TFile,
+	WorkspaceLeaf,
+	setIcon,
+} from "obsidian";
 import { VIEW_TYPE_CSS_EDITOR } from "./css-editor-view";
 import { ThemePickerModal } from "./theme-picker-modal";
 import { applyCalloutClasses, parseBlockClasses } from "./block-class-parser";
-import { PageLayout, PageOrientation, PageSize } from "./types";
-import { BASE_LAYER_CSS, captureObsidianCss, mergeLayout, resolveThemes, toPx } from "./document-builder";
+import { PageOrientation, PageSize } from "./types";
+import {
+	BASE_LAYER_CSS,
+	captureObsidianCss,
+	mergeLayout,
+	resolveThemes,
+	toPx,
+} from "./document-builder";
 import type TypesetPlugin from "./main";
 
 export const VIEW_TYPE_PREVIEW = "typeset-preview";
@@ -15,17 +30,17 @@ export const VIEW_TYPE_PREVIEW = "typeset-preview";
 // Page dimensions in CSS pixels at 96dpi (portrait orientation)
 // ---------------------------------------------------------------------------
 const PAGE_WIDTH_PX: Record<Exclude<PageSize, PageSize.Custom>, number> = {
-	[PageSize.A4]:     794,  // 210mm
-	[PageSize.Letter]: 816,  // 8.5in
-	[PageSize.Legal]:  816,  // 8.5in
-	[PageSize.A5]:     559,  // 148mm
+	[PageSize.A4]: 794, // 210mm
+	[PageSize.Letter]: 816, // 8.5in
+	[PageSize.Legal]: 816, // 8.5in
+	[PageSize.A5]: 559, // 148mm
 };
 
 const PAGE_HEIGHT_PX: Record<Exclude<PageSize, PageSize.Custom>, number> = {
-	[PageSize.A4]:     1123, // 297mm
+	[PageSize.A4]: 1123, // 297mm
 	[PageSize.Letter]: 1056, // 11in
-	[PageSize.Legal]:  1344, // 14in
-	[PageSize.A5]:     794,  // 210mm
+	[PageSize.Legal]: 1344, // 14in
+	[PageSize.A5]: 794, // 210mm
 };
 
 export class TypesetPreviewView extends ItemView {
@@ -54,33 +69,33 @@ export class TypesetPreviewView extends ItemView {
 		this.plugin = plugin;
 	}
 
-	getViewType(): string { return VIEW_TYPE_PREVIEW; }
-	getDisplayText(): string { return "Print Preview"; }
-	getIcon(): string { return "lucide-layout-template"; }
+	getViewType(): string {
+		return VIEW_TYPE_PREVIEW;
+	}
+	getDisplayText(): string {
+		return "Print Preview";
+	}
+	getIcon(): string {
+		return "lucide-layout-template";
+	}
 
 	async onOpen(): Promise<void> {
 		const { contentEl } = this;
 		contentEl.addClass("typeset-preview-view");
 
 		// ── Lock toggle button in pane header ─────────────────────────────────
-		this.lockButtonEl = this.addAction(
-			"lucide-lock-open",
-			"Lock preview to this note",
-			() => this.toggleLock(),
+		this.lockButtonEl = this.addAction("lucide-lock-open", "Lock preview to this note", () =>
+			this.toggleLock()
 		);
 
 		// ── CSS editor button in pane header ──────────────────────────────────
-		this.addAction(
-			"lucide-palette",
-			"Open CSS editor",
-			() => void this.openCssEditor(),
-		);
+		this.addAction("lucide-palette", "Open CSS editor", () => void this.openCssEditor());
 
 		// ── Export PDF button in pane header ──────────────────────────────────
 		this.exportButtonEl = this.addAction(
 			"lucide-download",
 			"Export PDF",
-			() => void this.exportPdf(),
+			() => void this.exportPdf()
 		);
 
 		// ── Info bar — note name + theme name ────────────────────────────────────
@@ -91,7 +106,8 @@ export class TypesetPreviewView extends ItemView {
 			"background:var(--background-secondary);flex-shrink:0;";
 
 		// Use flex on contentEl so info bar + iframe stack correctly.
-		contentEl.style.cssText = "display:flex;flex-direction:column;height:100%;overflow:hidden;padding:0;";
+		contentEl.style.cssText =
+			"display:flex;flex-direction:column;height:100%;overflow:hidden;padding:0;";
 
 		// The iframe fills remaining height and handles its own scrolling.
 		this.iframeEl = contentEl.createEl("iframe", {
@@ -108,7 +124,7 @@ export class TypesetPreviewView extends ItemView {
 				if (file instanceof TFile && file.extension === "md" && file !== this.currentFile) {
 					void this.render(file);
 				}
-			}),
+			})
 		);
 
 		// ── Live update: in-editor typing (debounced 300ms) ──────────────────────
@@ -125,10 +141,8 @@ export class TypesetPreviewView extends ItemView {
 					this.debounceTimer = null;
 					void this.render(file);
 				}, 300);
-			}),
+			})
 		);
-
-
 
 		// Initial render.
 		// getActiveFile() returns null when the preview pane itself is the active
@@ -180,13 +194,18 @@ export class TypesetPreviewView extends ItemView {
 		// ── Step 2: Resolve themes and effective layout ───────────────────────
 		const themes = await this.plugin.cssManager.getAvailableThemes();
 		if (themes.length === 0) {
-			console.error("[Typeset] render(): no themes found — check built-in/ folder in plugin directory");
+			console.error(
+				"[Typeset] render(): no themes found — check built-in/ folder in plugin directory"
+			);
 			this.showPlaceholder("No themes found — check built-in/ folder");
 			return;
 		}
 
 		const { defaultTheme, assignedTheme } = await resolveThemes(
-			this.app, file, this.plugin.settings, this.plugin.cssManager,
+			this.app,
+			file,
+			this.plugin.settings,
+			this.plugin.cssManager
 		);
 
 		// Update the info bar now that we have the file and theme names.
@@ -197,7 +216,7 @@ export class TypesetPreviewView extends ItemView {
 		const effectiveLayout = mergeLayout(
 			this.plugin.settings.defaultLayout,
 			defaultTheme.layoutOverrides,
-			assignedTheme?.layoutOverrides,
+			assignedTheme?.layoutOverrides
 		);
 
 		// ── Step 3: Compute page dimensions in CSS pixels ─────────────────────
@@ -213,12 +232,12 @@ export class TypesetPreviewView extends ItemView {
 			const u = effectiveLayout.margins.unit;
 			const w = toPx(effectiveLayout.customWidth, u);
 			const h = toPx(effectiveLayout.customHeight, u);
-			pageWidthPx  = landscape ? h : w;
+			pageWidthPx = landscape ? h : w;
 			pageHeightPx = landscape ? w : h;
 		} else {
 			const size = effectiveLayout.size as Exclude<PageSize, PageSize.Custom>;
-			pageWidthPx  = landscape ? PAGE_HEIGHT_PX[size] : PAGE_WIDTH_PX[size];
-			pageHeightPx = landscape ? PAGE_WIDTH_PX[size]  : PAGE_HEIGHT_PX[size];
+			pageWidthPx = landscape ? PAGE_HEIGHT_PX[size] : PAGE_WIDTH_PX[size];
+			pageHeightPx = landscape ? PAGE_WIDTH_PX[size] : PAGE_HEIGHT_PX[size];
 		}
 
 		// ── Step 4: Margin pixel values + content area dimensions ────────────
@@ -227,12 +246,12 @@ export class TypesetPreviewView extends ItemView {
 		// page by 2×margin, causing breaks to land too late and cut through content.
 		const { margins } = effectiveLayout;
 		const u = margins.unit;
-		const topMarginPx    = toPx(margins.top,    u);
+		const topMarginPx = toPx(margins.top, u);
 		const bottomMarginPx = toPx(margins.bottom, u);
-		const leftMarginPx   = toPx(margins.left,   u);
-		const rightMarginPx  = toPx(margins.right,  u);
-		const contentAreaWidthPx  = pageWidthPx  - leftMarginPx - rightMarginPx;
-		const contentAreaHeightPx = pageHeightPx - topMarginPx  - bottomMarginPx;
+		const leftMarginPx = toPx(margins.left, u);
+		const rightMarginPx = toPx(margins.right, u);
+		const contentAreaWidthPx = pageWidthPx - leftMarginPx - rightMarginPx;
+		const contentAreaHeightPx = pageHeightPx - topMarginPx - bottomMarginPx;
 		const marginCss = `${topMarginPx}px ${rightMarginPx}px ${bottomMarginPx}px ${leftMarginPx}px`;
 
 		// ── Step 5: Build CSS string (cached) ────────────────────────────────
@@ -241,7 +260,7 @@ export class TypesetPreviewView extends ItemView {
 			const baseCss = await this.plugin.cssManager.loadThemeCss(defaultTheme);
 			let themeCss = baseCss;
 			if (assignedTheme) {
-				themeCss += "\n" + await this.plugin.cssManager.loadThemeCss(assignedTheme);
+				themeCss += "\n" + (await this.plugin.cssManager.loadThemeCss(assignedTheme));
 			}
 			this.cachedCss = themeCss;
 			this.cachedCssKey = cssKey;
@@ -261,8 +280,8 @@ export class TypesetPreviewView extends ItemView {
 		component.load();
 		await MarkdownRenderer.render(this.app, markdown, tempContainer, file.path, component);
 
-		await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
-		await new Promise<void>(resolve => setTimeout(resolve, 50));
+		await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+		await new Promise<void>((resolve) => setTimeout(resolve, 50));
 
 		// Use the same string-based transforms as PdfExporter — single source of truth.
 		// applyCalloutClasses adds callout-<type> classes; parseBlockClasses handles {.class} annotations.
@@ -276,24 +295,23 @@ export class TypesetPreviewView extends ItemView {
 		const iframe = this.iframeEl;
 
 		// Save scroll position before re-rendering so we can restore it.
-		const prevScroll = iframe.contentDocument
-			?.getElementById("typeset-scroll")?.scrollTop ?? 0;
+		const prevScroll = iframe.contentDocument?.getElementById("typeset-scroll")?.scrollTop ?? 0;
 
 		iframe.onload = () => {
 			const doc = iframe.contentDocument;
 			if (!doc) return;
 
-			const measure      = doc.getElementById("typeset-measure");
+			const measure = doc.getElementById("typeset-measure");
 			const pagesContainer = doc.getElementById("typeset-pages");
-			const scrollEl     = doc.getElementById("typeset-scroll");
+			const scrollEl = doc.getElementById("typeset-scroll");
 			if (!measure || !pagesContainer || !scrollEl) return;
 
 			// ── Detect theme columns ─────────────────────────────────────────
 			const colCountMatch = themeCss.match(/column-count\s*:\s*(\d+)/);
-			const colGapMatch   = themeCss.match(/column-gap\s*:\s*([\d.]+\w+)/);
+			const colGapMatch = themeCss.match(/column-gap\s*:\s*([\d.]+\w+)/);
 			const themeColCount = colCountMatch ? parseInt(colCountMatch[1], 10) : 1;
-			const themeColGap   = colGapMatch   ? colGapMatch[1] : "20pt";
-			const isColumned    = themeColCount >= 2;
+			const themeColGap = colGapMatch ? colGapMatch[1] : "20pt";
+			const isColumned = themeColCount >= 2;
 
 			if (isColumned) {
 				// ── Columned pagination: overflow detection ───────────────────
@@ -322,8 +340,10 @@ export class TypesetPreviewView extends ItemView {
 					if (!el.classList) continue;
 
 					// Direct break-before: element wants a new page before it
-					if (el.classList.contains("break-before") ||
-						el.classList.contains("callout-stat-block-wide")) {
+					if (
+						el.classList.contains("break-before") ||
+						el.classList.contains("callout-stat-block-wide")
+					) {
 						breakBefore.add(idx);
 					}
 
@@ -427,46 +447,56 @@ export class TypesetPreviewView extends ItemView {
 			} else {
 				// ── Non-columned pagination: clip-based approach ──────────────
 				const totalHeight = measure.scrollHeight;
-				const measureTop  = measure.getBoundingClientRect().top;
+				const measureTop = measure.getBoundingClientRect().top;
 
 				// Collect forced page-break positions from .page-break elements
 				const forceBreaks: number[] = Array.from(
-					measure.querySelectorAll(".page-break"),
-				).map(el => el.getBoundingClientRect().bottom - measureTop);
+					measure.querySelectorAll(".page-break")
+				).map((el) => el.getBoundingClientRect().bottom - measureTop);
 
-				type Block = { top: number; bottom: number; avoidBreakInside: boolean; avoidBreakAfter: boolean };
+				type Block = {
+					top: number;
+					bottom: number;
+					avoidBreakInside: boolean;
+					avoidBreakAfter: boolean;
+				};
 				const blocks: Block[] = Array.from(
-					measure.querySelectorAll("p, h1, h2, h3, h4, h5, h6, ul, ol, blockquote, pre, table, .callout, hr, img"),
-				).map(el => {
-					const r = el.getBoundingClientRect();
-					const isHeading  = /^H[1-6]$/.test(el.tagName);
-					const isAvoidInside = el.classList.contains("callout")
-						|| el.tagName === "TABLE"
-						|| el.tagName === "PRE"
-						|| el.tagName === "BLOCKQUOTE";
-					return {
-						top:              r.top    - measureTop,
-						bottom:           r.bottom - measureTop,
-						avoidBreakInside: isAvoidInside,
-						avoidBreakAfter:  isHeading,
-					};
-				}).sort((a, b) => a.top - b.top);
+					measure.querySelectorAll(
+						"p, h1, h2, h3, h4, h5, h6, ul, ol, blockquote, pre, table, .callout, hr, img"
+					)
+				)
+					.map((el) => {
+						const r = el.getBoundingClientRect();
+						const isHeading = /^H[1-6]$/.test(el.tagName);
+						const isAvoidInside =
+							el.classList.contains("callout") ||
+							el.tagName === "TABLE" ||
+							el.tagName === "PRE" ||
+							el.tagName === "BLOCKQUOTE";
+						return {
+							top: r.top - measureTop,
+							bottom: r.bottom - measureTop,
+							avoidBreakInside: isAvoidInside,
+							avoidBreakAfter: isHeading,
+						};
+					})
+					.sort((a, b) => a.top - b.top);
 
 				function smartBreak(prevBreak: number, target: number): number {
-					let bestBreak        = prevBreak;
+					let bestBreak = prevBreak;
 					let beforeHeadingPos = prevBreak;
-					let pendingHeading   = false;
+					let pendingHeading = false;
 
 					for (const b of blocks) {
 						if (b.top <= prevBreak) continue;
-						if (b.top >= target)   break;
+						if (b.top >= target) break;
 
 						if (b.bottom <= target) {
 							if (b.avoidBreakAfter) {
 								if (!pendingHeading) beforeHeadingPos = bestBreak;
 								pendingHeading = true;
 							} else {
-								bestBreak     = b.bottom;
+								bestBreak = b.bottom;
 								pendingHeading = false;
 							}
 						} else {
@@ -487,7 +517,7 @@ export class TypesetPreviewView extends ItemView {
 				while (prev < totalHeight) {
 					// Check for forced page breaks before the natural target
 					const target = prev + contentAreaHeightPx;
-					const forcedBreak = forceBreaks.find(fb => fb > prev && fb <= target);
+					const forcedBreak = forceBreaks.find((fb) => fb > prev && fb <= target);
 					if (forcedBreak !== undefined) {
 						pageStarts.push(forcedBreak);
 						prev = forcedBreak;
@@ -510,8 +540,8 @@ export class TypesetPreviewView extends ItemView {
 					label.textContent = `${i + 1}`;
 					pageBox.appendChild(label);
 
-					const nextStart      = i + 1 < pageStarts.length ? pageStarts[i + 1] : totalHeight;
-					const contentHeight  = nextStart - pageStarts[i];
+					const nextStart = i + 1 < pageStarts.length ? pageStarts[i + 1] : totalHeight;
+					const contentHeight = nextStart - pageStarts[i];
 
 					const clip = doc.createElement("div");
 					const clipMargin = i === 0 ? 0 : topMarginPx;
@@ -544,7 +574,14 @@ export class TypesetPreviewView extends ItemView {
 			if (prevScroll > 0) scrollEl.scrollTop = prevScroll;
 		};
 
-		iframe.srcdoc = buildDocument(pageWidthPx, pageHeightPx, marginCss, captureObsidianCss(), themeCss, renderedHtml);
+		iframe.srcdoc = buildDocument(
+			pageWidthPx,
+			pageHeightPx,
+			marginCss,
+			captureObsidianCss(),
+			themeCss,
+			renderedHtml
+		);
 	}
 
 	// ── Private helpers ───────────────────────────────────────────────────────
@@ -605,8 +642,11 @@ export class TypesetPreviewView extends ItemView {
 		setIcon(noteIcon, this.lockedFile ? "lucide-lock" : "lucide-file-text");
 		noteIcon.style.cssText = "display:flex;align-items:center;width:12px;height:12px;";
 		noteChip.createSpan({ text: file.basename });
-		noteChip.addEventListener("mouseenter", () => noteChip.style.background = "var(--background-modifier-hover)");
-		noteChip.addEventListener("mouseleave", () => noteChip.style.background = "");
+		noteChip.addEventListener(
+			"mouseenter",
+			() => (noteChip.style.background = "var(--background-modifier-hover)")
+		);
+		noteChip.addEventListener("mouseleave", () => (noteChip.style.background = ""));
 		noteChip.addEventListener("click", () => void this.openNoteInEditor(file));
 
 		// Separator
@@ -620,8 +660,11 @@ export class TypesetPreviewView extends ItemView {
 		setIcon(themeIcon, "lucide-palette");
 		themeIcon.style.cssText = "display:flex;align-items:center;width:12px;height:12px;";
 		themeChip.createSpan({ text: themeName });
-		themeChip.addEventListener("mouseenter", () => themeChip.style.background = "var(--background-modifier-hover)");
-		themeChip.addEventListener("mouseleave", () => themeChip.style.background = "");
+		themeChip.addEventListener(
+			"mouseenter",
+			() => (themeChip.style.background = "var(--background-modifier-hover)")
+		);
+		themeChip.addEventListener("mouseleave", () => (themeChip.style.background = ""));
 		themeChip.addEventListener("click", () => this.openThemePicker());
 
 		// Spacer pushes zoom controls to the right
@@ -635,20 +678,30 @@ export class TypesetPreviewView extends ItemView {
 		const zoomOutIcon = zoomOutBtn.createSpan();
 		setIcon(zoomOutIcon, "lucide-minus");
 		zoomOutIcon.style.cssText = "display:flex;align-items:center;width:12px;height:12px;";
-		zoomOutBtn.addEventListener("mouseenter", () => zoomOutBtn.style.background = "var(--background-modifier-hover)");
-		zoomOutBtn.addEventListener("mouseleave", () => zoomOutBtn.style.background = "");
+		zoomOutBtn.addEventListener(
+			"mouseenter",
+			() => (zoomOutBtn.style.background = "var(--background-modifier-hover)")
+		);
+		zoomOutBtn.addEventListener("mouseleave", () => (zoomOutBtn.style.background = ""));
 		zoomOutBtn.addEventListener("click", () => {
-			const newZoom = Math.max(0.25, (this.zoomMode === "manual" ? this.manualZoom : 1) - 0.1);
+			const newZoom = Math.max(
+				0.25,
+				(this.zoomMode === "manual" ? this.manualZoom : 1) - 0.1
+			);
 			this.setZoomMode("manual", Math.round(newZoom * 100) / 100);
 		});
 
 		// Zoom label — click cycles through modes
 		const zoomLabel = this.infoBarEl.createSpan({ cls: "typeset-zoom-label" });
-		zoomLabel.style.cssText = chipCss + "min-width:60px;justify-content:center;user-select:none;";
+		zoomLabel.style.cssText =
+			chipCss + "min-width:60px;justify-content:center;user-select:none;";
 		zoomLabel.textContent = this.getZoomLabel();
 		zoomLabel.setAttribute("aria-label", "Click to cycle: Fit Width → Fit Page → manual");
-		zoomLabel.addEventListener("mouseenter", () => zoomLabel.style.background = "var(--background-modifier-hover)");
-		zoomLabel.addEventListener("mouseleave", () => zoomLabel.style.background = "");
+		zoomLabel.addEventListener(
+			"mouseenter",
+			() => (zoomLabel.style.background = "var(--background-modifier-hover)")
+		);
+		zoomLabel.addEventListener("mouseleave", () => (zoomLabel.style.background = ""));
 		zoomLabel.addEventListener("click", () => {
 			if (this.zoomMode === "fit-width") {
 				this.setZoomMode("fit-page");
@@ -666,8 +719,11 @@ export class TypesetPreviewView extends ItemView {
 		const zoomInIcon = zoomInBtn.createSpan();
 		setIcon(zoomInIcon, "lucide-plus");
 		zoomInIcon.style.cssText = "display:flex;align-items:center;width:12px;height:12px;";
-		zoomInBtn.addEventListener("mouseenter", () => zoomInBtn.style.background = "var(--background-modifier-hover)");
-		zoomInBtn.addEventListener("mouseleave", () => zoomInBtn.style.background = "");
+		zoomInBtn.addEventListener(
+			"mouseenter",
+			() => (zoomInBtn.style.background = "var(--background-modifier-hover)")
+		);
+		zoomInBtn.addEventListener("mouseleave", () => (zoomInBtn.style.background = ""));
 		zoomInBtn.addEventListener("click", () => {
 			const newZoom = Math.min(2, (this.zoomMode === "manual" ? this.manualZoom : 1) + 0.1);
 			this.setZoomMode("manual", Math.round(newZoom * 100) / 100);
@@ -724,28 +780,28 @@ export class TypesetPreviewView extends ItemView {
 	private async openNoteInEditor(file: TFile): Promise<void> {
 		// Reveal the file if already open in a leaf, otherwise open to the LEFT.
 		const leaves = this.app.workspace.getLeavesOfType("markdown");
-		const existing = leaves.find(l => (l.view as MarkdownView).file === file);
+		const existing = leaves.find((l) => (l.view as MarkdownView).file === file);
 		if (existing) {
-			this.app.workspace.revealLeaf(existing);
+			await this.app.workspace.revealLeaf(existing);
 			return;
 		}
 		// createLeafBySplit(leaf, direction, before=true) inserts to the LEFT.
 		const leaf = (this.app.workspace as any).createLeafBySplit(this.leaf, "vertical", true);
 		await leaf.openFile(file);
-		this.app.workspace.revealLeaf(leaf);
+		await this.app.workspace.revealLeaf(leaf);
 	}
 
 	private async openCssEditor(): Promise<void> {
 		// Reveal if already open.
 		const existing = this.app.workspace.getLeavesOfType(VIEW_TYPE_CSS_EDITOR);
 		if (existing.length > 0) {
-			this.app.workspace.revealLeaf(existing[0]);
+			await this.app.workspace.revealLeaf(existing[0]);
 			return;
 		}
 		// Open in a horizontal split BELOW this preview pane.
 		const leaf = (this.app.workspace as any).createLeafBySplit(this.leaf, "horizontal", false);
 		await leaf.setViewState({ type: VIEW_TYPE_CSS_EDITOR, active: true });
-		this.app.workspace.revealLeaf(leaf);
+		await this.app.workspace.revealLeaf(leaf);
 	}
 
 	private toggleLock(): void {
@@ -765,7 +821,10 @@ export class TypesetPreviewView extends ItemView {
 			this.lockedFile = this.currentFile;
 			if (this.lockButtonEl) {
 				setIcon(this.lockButtonEl, "lucide-lock");
-				this.lockButtonEl.setAttribute("aria-label", `Locked to: ${this.lockedFile.basename} — click to unlock`);
+				this.lockButtonEl.setAttribute(
+					"aria-label",
+					`Locked to: ${this.lockedFile.basename} — click to unlock`
+				);
 				this.lockButtonEl.addClass("typeset-lock-active");
 			}
 			// Refresh info bar immediately so the lock icon updates without a re-render.
@@ -788,7 +847,7 @@ export class TypesetPreviewView extends ItemView {
 		if (mdView?.file?.extension === "md") return mdView.file;
 		// Last resort: iterate all leaves for any open markdown file.
 		let found: TFile | null = null;
-		this.app.workspace.iterateAllLeaves(leaf => {
+		this.app.workspace.iterateAllLeaves((leaf) => {
 			if (!found && leaf.view instanceof MarkdownView && leaf.view.file?.extension === "md") {
 				found = leaf.view.file;
 			}
@@ -814,7 +873,7 @@ function buildDocument(
 	marginCss: string,
 	obsidianCss: string,
 	themeCss: string,
-	bodyHtml: string,
+	bodyHtml: string
 ): string {
 	return `<!DOCTYPE html>
 <html>
@@ -938,4 +997,3 @@ html, body {
 </body>
 </html>`;
 }
-

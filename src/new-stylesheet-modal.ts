@@ -1,7 +1,7 @@
 // new-stylesheet-modal.ts — Prompt for a new stylesheet filename
 // Implemented in Issue #35: Implement New Stylesheet command
 
-import { App, Modal, Notice } from "obsidian";
+import { App, Modal } from "obsidian";
 
 /**
  * Validates a bare stylesheet name (without the .css extension).
@@ -10,7 +10,7 @@ import { App, Modal, Notice } from "obsidian";
  */
 export function validateStylesheetName(name: string): string | null {
 	if (!name.trim()) return "Name cannot be empty.";
-	if (/[/\\]/.test(name)) return 'Name cannot contain slashes.';
+	if (/[/\\]/.test(name)) return "Name cannot contain slashes.";
 	if (name === ".." || name === ".") return "That's not a valid name.";
 	if (name.includes("..")) return 'Name cannot contain "..".';
 	return null;

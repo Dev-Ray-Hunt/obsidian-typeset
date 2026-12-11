@@ -57,9 +57,7 @@ export class TypesetThemeSuggest extends EditorSuggest<ThemeInfo> {
 		const q = context.query.toLowerCase();
 		if (!q) return themes;
 		return themes.filter(
-			(t) =>
-				t.filename.toLowerCase().includes(q) ||
-				t.name.toLowerCase().includes(q)
+			(t) => t.filename.toLowerCase().includes(q) || t.name.toLowerCase().includes(q)
 		);
 	}
 
@@ -73,11 +71,7 @@ export class TypesetThemeSuggest extends EditorSuggest<ThemeInfo> {
 
 	selectSuggestion(theme: ThemeInfo, _evt: MouseEvent | KeyboardEvent): void {
 		if (!this.context) return;
-		this.context.editor.replaceRange(
-			theme.filename,
-			this.context.start,
-			this.context.end
-		);
+		this.context.editor.replaceRange(theme.filename, this.context.start, this.context.end);
 	}
 
 	/**
